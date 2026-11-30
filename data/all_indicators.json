@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-11-30T08:50:57.295766",
+    "updated_at": "2026-11-30T19:38:53.245011",
     "data_date": "2026-11-30",
     "status": "success",
     "data_freshness": "fresh"
@@ -19,7 +19,7 @@
       "quality": "fallback"
     },
     "move_idx": {
-      "value": 95.2952,
+      "value": 94.5723,
       "source": "YahooChart",
       "date": "2026-11-30",
       "quality": "live"
