@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-12-04T01:20:19.629755",
+    "updated_at": "2026-12-04T15:14:45.757639",
     "data_date": "2026-12-04",
     "status": "success",
     "data_freshness": "fresh"
@@ -19,7 +19,7 @@
       "quality": "fallback"
     },
     "move_idx": {
-      "value": 92.7247,
+      "value": 88.6884,
       "source": "YahooChart",
       "date": "2026-12-04",
       "quality": "live"
@@ -123,7 +123,7 @@
       "quality": "fallback"
     },
     "nk225": {
-      "value": 62074.81,
+      "value": 59944.73,
       "source": "YahooChart",
       "date": "2026-12-04",
       "quality": "live"
