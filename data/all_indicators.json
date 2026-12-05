@@ -1,7 +1,7 @@
 {
   "meta": {
-    "updated_at": "2026-12-04T15:14:45.757639",
-    "data_date": "2026-12-04",
+    "updated_at": "2026-12-05T08:13:30.680751",
+    "data_date": "2026-12-05",
     "status": "success",
     "data_freshness": "fresh"
   },
@@ -19,9 +19,9 @@
       "quality": "fallback"
     },
     "move_idx": {
-      "value": 88.6884,
+      "value": 90.43,
       "source": "YahooChart",
-      "date": "2026-12-04",
+      "date": "2026-12-05",
       "quality": "live"
     },
     "us_10y_yield": {
@@ -125,7 +125,7 @@
     "nk225": {
       "value": 59944.73,
       "source": "YahooChart",
-      "date": "2026-12-04",
+      "date": "2026-12-05",
       "quality": "live"
     },
     "gold_spot": {
