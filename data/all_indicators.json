@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-12-08T12:44:08.098684",
+    "updated_at": "2026-12-08T18:57:46.547424",
     "data_date": "2026-12-08",
     "status": "success",
     "source_coverage": "19/22",
@@ -11,10 +11,10 @@
     "data_freshness": "fresh"
   },
   "overview": {
-    "bias": "RISK_ON",
-    "raw_bias": "RISK_ON",
-    "score": 0.35,
-    "partial_score": 0.35,
+    "bias": "NEUTRAL",
+    "raw_bias": "NEUTRAL",
+    "score": 0.2,
+    "partial_score": 0.2,
     "label": "结构分化",
     "coverage": 1.0,
     "status": "ok",
@@ -39,12 +39,12 @@
         "view": "资金活化"
       },
       "vix": {
-        "value": 21.67,
-        "signal": 0,
+        "value": 23.26,
+        "signal": -1,
         "weight": 0.15,
-        "contribution": 0.0,
-        "trend": "平稳",
-        "view": "波动正常区间"
+        "contribution": -0.15,
+        "trend": "偏高",
+        "view": "风险偏好下降"
       },
       "north_money": {
         "value": -17.36,
@@ -55,7 +55,7 @@
         "view": "外资观望"
       },
       "credit_spread": {
-        "value": 355.0,
+        "value": 363.0,
         "signal": 1,
         "weight": 0.25,
         "contribution": 0.25,
@@ -66,9 +66,9 @@
     "inputs": {
       "cn_us_spread": -346.39,
       "m1_m2_spread": -2.7,
-      "vix": 21.67,
+      "vix": 23.26,
       "north_money": -17.36,
-      "credit_spread": 355.0
+      "credit_spread": 363.0
     }
   },
   "china": {
@@ -146,13 +146,13 @@
   },
   "fred": {
     "vix": {
-      "value": 21.67,
+      "value": 23.26,
       "source": "FRED",
-      "date": "2026-12-04",
+      "date": "2026-12-07",
       "quality": "live"
     },
     "move_idx": {
-      "value": 94.247,
+      "value": 94.4569,
       "source": "YahooChart",
       "date": "2026-12-08",
       "quality": "live"
@@ -212,9 +212,9 @@
       "quality": "live"
     },
     "hy_spread_oas": {
-      "value": 355.0,
+      "value": 363.0,
       "source": "FRED",
-      "date": "2026-12-04",
+      "date": "2026-12-07",
       "quality": "live"
     },
     "ted_spread": {
