@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-12-08T08:44:32.435497",
+    "updated_at": "2026-12-08T11:07:55.166352",
     "data_date": "2026-12-08",
     "status": "partial",
     "source_coverage": "4/22",
@@ -127,9 +127,9 @@
       "source": "AKShare"
     },
     "cn_10y_yield": {
-      "value": 1.5484,
+      "value": 1.5461,
       "name": "10Y中债收益率",
-      "period": "2026-12-07",
+      "period": "2026-12-08",
       "source": "AKShare"
     },
     "north_money_3d": {
@@ -282,7 +282,7 @@
       "quality": "fallback"
     },
     "usd_cnh": {
-      "value": 6.6726,
+      "value": 6.6723,
       "source": "AKShare",
       "date": "2026-12-08",
       "quality": "live"
