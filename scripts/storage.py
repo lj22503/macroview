@@ -26,7 +26,7 @@ def save_archive(data: dict) -> str:
     return str(archive_file)
 
 
-def update_meta(data_date, freshness, source_status, total_fields, valid_fields) -> dict:
+def update_meta(data_date, freshness, source_status, total_fields, valid_fields, status: str = "success") -> dict:
     ensure_dirs()
     meta_file = DATA_DIR / "meta.json"
     meta = {
@@ -35,6 +35,7 @@ def update_meta(data_date, freshness, source_status, total_fields, valid_fields)
         "data_freshness": freshness,
         "source_status": source_status,
         "coverage": f"{valid_fields}/{total_fields}",
+        "status": status,
         "version": "2",
     }
     with open(meta_file, "w", encoding="utf-8") as f:

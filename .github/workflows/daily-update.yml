@@ -9,7 +9,7 @@ on:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     permissions:
       contents: write
     steps:
@@ -20,7 +20,13 @@ jobs:
           python-version: '3.11'
           cache: 'pip'
 
-      - run: pip install requests pandas yfinance
+      # 修复：原为 `pip install requests pandas yfinance`，漏装 akshare，
+      # 导致 11-07 之后中国数据（PMI/CPI/PPI/M1M2/LPR/中债/社融）全部为空。
+      # 改为统一走 requirements.txt，避免两处清单再次漂移。
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
       - name: Run data fetch
         env:
@@ -29,6 +35,7 @@ jobs:
           cd scripts
           python fetch_and_update_v2.py
 
+      # 先提交再校验：数据再残缺也比空着好，落盘之后让工作流变红提示人介入。
       - uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: auto-update macro data {{ date }}"
@@ -36,3 +43,6 @@ jobs:
             data/all_indicators.json
             data/meta.json
           skip_dirty_check: false
+
+      - name: Verify data health
+        run: python scripts/verify_health.py

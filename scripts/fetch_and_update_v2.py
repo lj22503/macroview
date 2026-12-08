@@ -33,38 +33,154 @@ GITHUB_REPO = os.getenv("GITHUB_REPO", "macroview")
 GITHUB_BRANCH = "main"
 
 
+# ============ 中国数据取值助手 ============
+# 历史缺陷：各接口一律用 df.iloc[0] 取"最新"，但 AKShare 各接口行序不一致
+# （有的升序有的降序），且列位置硬编码，导致 cn_lpr_1y 取到 5.71（旧贷款基准）、
+# cn_ppi_yy 取到 +5.0（错期/错列）等脏数据静默进信号。以下助手统一按"日期列取最大期"。
+_DATE_HINTS = ("月份", "日期", "时间")
+
+
+def _parse_period(v):
+    """把 '2025年10月份' / '2025-10' / '202510' / Timestamp 统一成可比较的期数字符串。
+
+    月频返回 'YYYYMM'，日频返回 'YYYYMMDD'。
+    历史缺陷：早期版本一律粗化到月，日频序列（北向资金）同一月内 30 天同 key，
+    sorted 只靠原行序稳定，reversed 之后变成"最旧在前"，3 日累计会取到几年前的数据。
+    """
+    import re
+    import datetime as _dt
+    if v is None:
+        return None
+    if isinstance(v, _dt.datetime):
+        return f"{v.year:04d}{v.month:02d}{v.day:02d}"
+    if isinstance(v, _dt.date):
+        return f"{v.year:04d}{v.month:02d}{v.day:02d}"
+    s = str(v).strip()
+    if not s or s.lower() in ("nan", "none", "nat"):
+        return None
+    m = re.search(r"(\d{4})\D+(\d{1,2})\D+(\d{1,2})", s)
+    if m:
+        return f"{int(m.group(1)):04d}{int(m.group(2)):02d}{int(m.group(3)):02d}"
+    m = re.search(r"(\d{4})\D+(\d{1,2})", s)
+    if m:
+        return f"{int(m.group(1)):04d}{int(m.group(2)):02d}"
+    m = re.search(r"(?<!\d)(\d{4})(\d{2})(\d{2})(?!\d)", s)
+    if m:
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}"
+    m = re.search(r"(?<!\d)(\d{4})(\d{2})(?!\d)", s)
+    if m:
+        return f"{m.group(1)}{m.group(2)}"
+    return None
+
+
+def _date_col(df):
+    for c in df.columns:
+        s = str(c)
+        if any(h in s for h in _DATE_HINTS):
+            return c
+    return None
+
+
+def _latest_row(df):
+    """按日期列返回 (最新行, 期数字符串)。无日期列时才回退末行。"""
+    if df is None or len(df) == 0:
+        return None, None
+    dcol = _date_col(df)
+    if dcol is not None:
+        pairs = [(_parse_period(v), i) for i, v in enumerate(df[dcol])]
+        pairs = [(k, i) for k, i in pairs if k]
+        if pairs:
+            _, idx = max(pairs)
+            return df.iloc[idx], str(df.iloc[idx][dcol])
+    return df.iloc[-1], None
+
+
+def _pick_col(cols, includes, excludes=()):
+    """按关键词选列，避免硬编码列位置。"""
+    for c in cols:
+        s = str(c)
+        if all(x in s for x in includes) and not any(x in s for x in excludes):
+            return c
+    return None
+
+
+def _sanity(name, value, lo, hi):
+    """区间校验：明显离谱的值判为取错列/取错期，返回 None 并告警。"""
+    if value is None:
+        return None
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return None
+    if v != v:  # NaN
+        return None
+    if not (lo <= v <= hi):
+        print(f"  [SANITY] {name}={v} 超出合理区间 [{lo},{hi}]，已丢弃")
+        return None
+    return v
+
+
 def fetch_china_data() -> dict:
     print("\n[China/AKShare] 拉取中国数据...")
     try:
         import akshare as ak, pandas as pd
-    except ImportError:
-        print("  [WARN] akshare 未安装")
-        return {}
+    except ImportError as e:
+        # 历史缺陷：这里原来只打印一行 WARN 然后 return {}，中国数据会整块变空，
+        # 但上游照旧写 status=success，故障被完全吞掉（11-07 断档就是这条路）。
+        # 现在把错误显式落到 china_data 里，由 meta.status / verify_health 兜住。
+        print(f"  [ERROR] akshare 未安装，中国数据全部缺失: {e}")
+        return {"_error": {"value": None, "name": "AKShare 依赖缺失", "detail": str(e)}}
 
     result = {}
 
     # PMI
+    # 历史缺陷：原写法用 cols[3] 当作"财新制造业PMI"，该列实际是"非制造业-指数"，
+    # 等于给财新 PMI 灌了一条虚假数据。现拆开：官方制造业/非制造业用 PMI 接口，
+    # 财新走独立接口，拿不到就留空。
     try:
         df = ak.macro_china_pmi()
-        if df is not None and len(df) > 0:
-            cols = df.columns.tolist()
-            result["cn_pmi_official"] = {"value": float(df.iloc[0][cols[1]]), "name": "官方制造业PMI", "source": "AKShare"}
-            result["cn_pmi_caixin"] = {"value": float(df.iloc[0][cols[3]]), "name": "财新制造业PMI", "source": "AKShare"}
-            print(f"  cn_pmi_official: {result['cn_pmi_official']['value']}")
-            print(f"  cn_pmi_caixin: {result['cn_pmi_caixin']['value']}")
+        row, period = _latest_row(df)
+        if row is None:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        mfg_col = _pick_col(cols, ["制造业"], ["同比", "非"]) or cols[1]
+        nmfg_col = _pick_col(cols, ["非制造业"], ["同比"])
+        v_mfg = _sanity("cn_pmi_official", row.get(mfg_col), 20, 70)
+        v_nmfg = _sanity("cn_pmi_nonmfg", row.get(nmfg_col) if nmfg_col else None, 20, 70)
+        result["cn_pmi_official"] = {"value": v_mfg, "name": "官方制造业PMI", "period": period, "source": "AKShare"}
+        result["cn_pmi_nonmfg"] = {"value": v_nmfg, "name": "非制造业PMI", "period": period, "source": "AKShare"}
+        print(f"  cn_pmi_official: {v_mfg} / 非制造业: {v_nmfg} ({period})")
     except Exception as e:
         print(f"  [ERROR] PMI: {e}")
         result["cn_pmi_official"] = {"value": None, "name": "官方制造业PMI", "source": "AKShare"}
+        result["cn_pmi_nonmfg"] = {"value": None, "name": "非制造业PMI", "source": "AKShare"}
+
+    # 财新制造业PMI（独立接口；失败即留空，不再用非制造业冒名）
+    try:
+        df = ak.macro_china_cx_pmi_yearly()
+        row, period = _latest_row(df)
+        v = None
+        if row is not None:
+            cols = df.columns.tolist()
+            c = _pick_col(cols, ["财新"]) or _pick_col(cols, ["PMI"]) or cols[-1]
+            v = _sanity("cn_pmi_caixin", row.get(c), 20, 70)
+        result["cn_pmi_caixin"] = {"value": v, "name": "财新制造业PMI", "period": period, "source": "AKShare"}
+        print(f"  cn_pmi_caixin: {v} ({period})")
+    except Exception as e:
+        print(f"  [WARN] 财新PMI 不可用: {e}")
         result["cn_pmi_caixin"] = {"value": None, "name": "财新制造业PMI", "source": "AKShare"}
 
     # CPI
     try:
         df = ak.macro_china_cpi()
-        if df is not None and len(df) > 0:
-            cols = df.columns.tolist()
-            yoy_col = [c for c in cols if '同比' in str(c)][0]
-            result["cn_cpi_yy"] = {"value": float(df.iloc[0][yoy_col]), "name": "CPI同比", "source": "AKShare"}
-            print(f"  cn_cpi_yy: {result['cn_cpi_yy']['value']}%")
+        row, period = _latest_row(df)
+        if row is None:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        yoy_col = _pick_col(cols, ["全国", "同比"]) or _pick_col(cols, ["同比"]) or _pick_col(cols, ["同比增长"])
+        v = _sanity("cn_cpi_yy", row.get(yoy_col) if yoy_col else None, -10, 20)
+        result["cn_cpi_yy"] = {"value": v, "name": "CPI同比", "period": period, "source": "AKShare"}
+        print(f"  cn_cpi_yy: {v}% ({period})")
     except Exception as e:
         print(f"  [ERROR] CPI: {e}")
         result["cn_cpi_yy"] = {"value": None, "name": "CPI同比", "source": "AKShare"}
@@ -72,42 +188,97 @@ def fetch_china_data() -> dict:
     # PPI
     try:
         df = ak.macro_china_ppi()
-        if df is not None and len(df) > 0:
-            cols = df.columns.tolist()
-            yoy_col = [c for c in cols if '同比' in str(c)][0]
-            result["cn_ppi_yy"] = {"value": float(df.iloc[0][yoy_col]), "name": "PPI同比", "source": "AKShare"}
-            print(f"  cn_ppi_yy: {result['cn_ppi_yy']['value']}%")
+        row, period = _latest_row(df)
+        if row is None:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        yoy_col = _pick_col(cols, ["同比"]) or _pick_col(cols, ["当月同比增长"])
+        v = _sanity("cn_ppi_yy", row.get(yoy_col) if yoy_col else None, -30, 30)
+        result["cn_ppi_yy"] = {"value": v, "name": "PPI同比", "period": period, "source": "AKShare"}
+        print(f"  cn_ppi_yy: {v}% ({period})")
     except Exception as e:
         print(f"  [ERROR] PPI: {e}")
         result["cn_ppi_yy"] = {"value": None, "name": "PPI同比", "source": "AKShare"}
 
     # M1/M2
+    # 历史缺陷：原 trend 用"剪刀差绝对水平"冒充"方向"（spread > -3 一律叫"收窄"），
+    # 与后端 score_m1_m2_spread 的语义不符（它要的是环比方向），导致剪刀差改善也只拿 0 分。
+    # 现改为"最新期 vs 上一期"判断方向。
     try:
         df = ak.macro_china_money_supply()
-        if df is not None and len(df) > 0:
-            cols = df.columns.tolist()
-            m1_col = [c for c in cols if 'M1' in str(c) and '同比' in str(c)][0]
-            m2_col = [c for c in cols if 'M2' in str(c) and '同比' in str(c)][0]
-            m1_yoy = float(df.iloc[0][m1_col])
-            m2_yoy = float(df.iloc[0][m2_col])
-            spread = round(m1_yoy - m2_yoy, 1)
-            result["cn_m1_m2_spread"] = {"value": spread, "m1_yoy": m1_yoy, "m2_yoy": m2_yoy, "spread": spread, "trend": "收窄" if spread > -3 else "持平", "name": "M1-M2剪刀差", "source": "AKShare"}
-            print(f"  cn_m1_m2_spread: {spread}%")
+        row, period = _latest_row(df)
+        if row is None:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        m1_col = [c for c in cols if 'M1' in str(c) and '同比' in str(c)][0]
+        m2_col = [c for c in cols if 'M2' in str(c) and '同比' in str(c)][0]
+        m1_yoy = _sanity("cn_m1_yoy", row.get(m1_col), -30, 60)
+        m2_yoy = _sanity("cn_m2_yoy", row.get(m2_col), -30, 60)
+        if m1_yoy is None or m2_yoy is None:
+            raise ValueError("M1/M2 同比取值异常")
+        spread = round(m1_yoy - m2_yoy, 1)
+
+        prev_spread = None
+        dcol = _date_col(df)
+        if dcol is not None:
+            pairs = sorted([(_parse_period(v), i) for i, v in enumerate(df[dcol]) if _parse_period(v)])
+            if len(pairs) >= 2:
+                p_row = df.iloc[pairs[-2][1]]
+                p_m1 = _sanity("prev_m1_yoy", p_row.get(m1_col), -30, 60)
+                p_m2 = _sanity("prev_m2_yoy", p_row.get(m2_col), -30, 60)
+                if p_m1 is not None and p_m2 is not None:
+                    prev_spread = round(p_m1 - p_m2, 1)
+
+        if prev_spread is None:
+            trend = "持平"
+        elif spread - prev_spread >= 0.3:
+            trend = "收窄"
+        elif spread - prev_spread <= -0.3:
+            trend = "走阔"
+        else:
+            trend = "持平"
+
+        result["cn_m1_m2_spread"] = {
+            "value": spread, "spread": spread, "m1_yoy": m1_yoy, "m2_yoy": m2_yoy,
+            "prev_spread": prev_spread, "trend": trend, "period": period,
+            "name": "M1-M2剪刀差", "source": "AKShare",
+        }
+        print(f"  cn_m1_m2_spread: {spread}% (前期 {prev_spread}, {trend}, {period})")
     except Exception as e:
         print(f"  [ERROR] M1/M2: {e}")
         result["cn_m1_m2_spread"] = {"value": None, "name": "M1-M2剪刀差", "source": "AKShare"}
 
     # LPR
+    # 历史缺陷：原写法"从第一行往后找第一个非空 LPR1Y"，取到的是最早一期数据
+    # （cn_lpr_1y=5.71，那是旧贷款基准利率，不是 LPR）。现改为按日期取最新期 + 区间校验，
+    # 并允许向前回溯（LPR 只在调整日更新，最新行可能为空）。
     try:
         df = ak.macro_china_lpr()
-        if df is not None and len(df) > 0:
-            for i in range(len(df)):
-                if pd.notna(df.iloc[i]["LPR1Y"]):
-                    result["cn_lpr_1y"] = {"value": float(df.iloc[i]["LPR1Y"]), "name": "1年期LPR", "source": "AKShare"}
-                    print(f"  cn_lpr_1y: {result['cn_lpr_1y']['value']}%")
+        if df is None or len(df) == 0:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        cand = [c for c in cols if 'LPR' in str(c).upper() and '5' not in str(c)]
+        cand = cand or [c for c in cols if 'LPR' in str(c).upper()]
+        if not cand:
+            raise ValueError(f"未找到 LPR 列: {cols}")
+        dcol = _date_col(df)
+        order = list(range(len(df)))
+        if dcol is not None:
+            pairs = sorted([(_parse_period(v), i) for i, v in enumerate(df[dcol]) if _parse_period(v)])
+            if pairs:
+                order = [i for _, i in reversed(pairs)]
+        v, used_period = None, None
+        for i in order[:24]:
+            row = df.iloc[i]
+            for c in cand:
+                val = _sanity(f"cn_lpr_1y[{c}]", row.get(c), 0.5, 6.0)
+                if val is not None:
+                    v, used_period = val, (str(row[dcol]) if dcol is not None else None)
                     break
-            if "cn_lpr_1y" not in result:
-                result["cn_lpr_1y"] = {"value": None, "name": "1年期LPR", "source": "AKShare"}
+            if v is not None:
+                break
+        result["cn_lpr_1y"] = {"value": v, "name": "1年期LPR", "period": used_period, "source": "AKShare"}
+        print(f"  cn_lpr_1y: {v}% ({used_period})")
     except Exception as e:
         print(f"  [ERROR] LPR: {e}")
         result["cn_lpr_1y"] = {"value": None, "name": "1年期LPR", "source": "AKShare"}
@@ -116,11 +287,12 @@ def fetch_china_data() -> dict:
     try:
         df = ak.bond_zh_us_rate()
         if df is not None and len(df) > 0:
-            last = df.iloc[-1]
-            val_10y = last.get('中国国债收益率10年')
-            if pd.notna(val_10y):
-                result["cn_10y_yield"] = {"value": float(val_10y), "name": "10Y中债收益率", "source": "AKShare"}
-                print(f"  cn_10y_yield: {result['cn_10y_yield']['value']}%")
+            row, period = _latest_row(df)
+            col10 = _pick_col(df.columns.tolist(), ['中国', '10年']) or '中国国债收益率10年'
+            val_10y = _sanity("cn_10y_yield", row.get(col10) if row else None, 0.3, 8.0)
+            if val_10y is not None:
+                result["cn_10y_yield"] = {"value": val_10y, "name": "10Y中债收益率", "period": period, "source": "AKShare"}
+                print(f"  cn_10y_yield: {val_10y}%")
             else:
                 result["cn_10y_yield"] = {"value": None, "name": "10Y中债收益率", "source": "AKShare"}
     except Exception as e:
@@ -128,16 +300,35 @@ def fetch_china_data() -> dict:
         result["cn_10y_yield"] = {"value": None, "name": "10Y中债收益率", "source": "AKShare"}
 
     # 北向资金
+    # 历史缺陷：iloc[0] 假定降序；且 2024-08-19 起交易所停止披露日度净买入，
+    # 接口长期返回 NaN/空，「3日累计」必须基于最近 3 个有效交易日而非最近 3 行。
     try:
         df = ak.stock_hsgt_hist_em(symbol='北向资金')
-        if df is not None and len(df) >= 1:
-            cols = df.columns.tolist()
-            net_col = [c for c in cols if '净买额' in str(c)][0]
-            north_today = float(df.iloc[0][net_col])
-            north_3d = sum([float(df.iloc[i][net_col]) for i in range(min(3, len(df)))])
-            result["north_money_3d"] = {"value": round(north_3d, 2), "name": "北向资金3日累计", "source": "AKShare"}
-            result["north_money"] = {"value": round(north_today, 2), "name": "北向资金当日", "source": "AKShare"}
-            print(f"  north_money_3d: {north_3d}亿")
+        if df is None or len(df) == 0:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        net_col = _pick_col(cols, ['净买额']) or _pick_col(cols, ['净流入']) or _pick_col(cols, ['净买入'])
+        if net_col is None:
+            raise ValueError(f"未找到净买额列: {cols}")
+        dcol = _date_col(df)
+        order = list(range(len(df)))
+        if dcol is not None:
+            pairs = sorted([(_parse_period(v), i) for i, v in enumerate(df[dcol]) if _parse_period(v)])
+            if pairs:
+                order = [i for _, i in reversed(pairs)]
+        vals = []
+        for i in order:
+            val = _sanity("north_net", df.iloc[i].get(net_col), -2000, 2000)
+            if val is not None:
+                vals.append(val)
+            if len(vals) >= 3:
+                break
+        if not vals:
+            raise ValueError("净买额全为空（2024-08-19 起日度净买入已停止披露）")
+        result["north_money_3d"] = {"value": round(sum(vals), 2), "name": "北向资金3日累计",
+                                    "source": "AKShare", "samples": len(vals), "stale": len(vals) < 3}
+        result["north_money"] = {"value": round(vals[0], 2), "name": "北向资金当日", "source": "AKShare"}
+        print(f"  north_money_3d: {round(sum(vals), 2)}亿（基于最近 {len(vals)} 个有效交易日）")
     except Exception as e:
         print(f"  [ERROR] 北向资金: {e}")
         result["north_money_3d"] = {"value": None, "name": "北向资金3日累计", "source": "AKShare"}
@@ -146,16 +337,15 @@ def fetch_china_data() -> dict:
     # 社融增量（macro_china_shrzgm 可用，单位：亿元）
     try:
         df = ak.macro_china_shrzgm()
-        if df is not None and len(df) > 0:
-            last = df.iloc[-1]
-            val = last.get('社会融资规模增量')
-            if pd.notna(val):
-                result["cn_social_financing"] = {"value": float(val), "name": "社融增量", "source": "AKShare"}
-                print(f"  cn_social_financing: {result['cn_social_financing']['value']} 亿元 ({last.get('月份')})")
-            else:
-                result["cn_social_financing"] = {"value": None, "name": "社融增量", "source": "AKShare"}
-        else:
-            result["cn_social_financing"] = {"value": None, "name": "社融增量", "source": "AKShare"}
+        row, period = _latest_row(df)
+        if row is None:
+            raise ValueError("空表")
+        cols = df.columns.tolist()
+        c = _pick_col(cols, ['社会融资规模增量']) or _pick_col(cols, ['社会融资'])
+        val = _sanity("cn_social_financing", row.get(c) if c else None, -1000, 100000)
+        result["cn_social_financing"] = {"value": val, "name": "社融增量", "period": period, "source": "AKShare"}
+        if val is not None:
+            print(f"  cn_social_financing: {val} 亿元 ({period})")
     except Exception as e:
         print(f"  [ERROR] 社融增量: {e}")
         result["cn_social_financing"] = {"value": None, "name": "社融增量", "source": "AKShare"}
@@ -163,29 +353,74 @@ def fetch_china_data() -> dict:
 
 
 def calculate_signals(fred_merged: dict, china_data: dict) -> dict:
+    """信号打分统一委托 backend/signal_engine.py，杜绝两份规则漂移。
+
+    历史缺陷：本文件曾自带一个简化 score()，阈值与方向都与后端不一致
+    （cn_us_spread 越负反而得分越高、north_money 同样方向反了），同一份数据
+    「落盘 json」与「后端页面」会得出相反结论。现只保留后端一份打分源。
+    另：因子缺失不再静默当 0 分输出 NEUTRAL，而是按权重算覆盖率，覆盖率不足直接 INCOMPLETE。
+    """
     print("\n[Signal] 计算信号...")
-    WEIGHTS = {"cn_us_spread": 0.20, "m1_m2_spread": 0.25, "vix": 0.15, "north_money": 0.15, "credit_spread": 0.25}
+    try:
+        sys.path.insert(0, str(SCRIPT_DIR.parent / "backend"))
+        from signal_engine import calculate_risk_score, WEIGHTS
+    except Exception as e:
+        print(f"  [ERROR] 无法加载 backend/signal_engine: {e}")
+        return {"bias": "ERROR", "score": None, "coverage": 0.0,
+                "status": "engine_missing", "missing": [], "factor_details": {}}
+
     cn_10y = china_data.get("cn_10y_yield", {}).get("value")
     us_10y = fred_merged.get("us_10y_yield", {}).get("value")
-    cn_us_spread = (cn_10y - us_10y) * 100 if cn_10y and us_10y else None
+    cn_us_spread = round((cn_10y - us_10y) * 100, 2) if (cn_10y is not None and us_10y is not None) else None
 
-    def score(s, thresholds):
-        if s is None: return 0
-        for i, t in enumerate(sorted(thresholds)):
-            if s < t: return len(thresholds) - i - 1
-        return 0
+    m1m2 = china_data.get("cn_m1_m2_spread", {})
+    m1m2_val = m1m2.get("spread")
+    if m1m2_val is None:
+        m1m2_val = m1m2.get("value")
 
-    vix_val = fred_merged.get("vix", {}).get("value")
-    signals = {
-        "cn_us_spread": score(cn_us_spread, [-250, -200, -150]),
-        "m1_m2_spread": score(china_data.get("cn_m1_m2_spread", {}).get("spread"), [-8, -5, -3]),
-        "vix": score(vix_val, [14, 18, 22, 28]),
-        "north_money": score(china_data.get("north_money_3d", {}).get("value"), [-100, -50, 50]),
-        "credit_spread": score(fred_merged.get("hy_spread_oas", {}).get("value"), [350, 450, 550]),
+    raw = {
+        "cn_us_spread": cn_us_spread,
+        "m1_m2_spread": m1m2_val,
+        "vix": fred_merged.get("vix", {}).get("value"),
+        "north_money": china_data.get("north_money_3d", {}).get("value"),
+        "credit_spread": fred_merged.get("hy_spread_oas", {}).get("value"),
     }
-    total_score = sum(signals[f] * WEIGHTS[f] for f in WEIGHTS)
-    bias = "RISK_ON" if total_score > 0.3 else "RISK_OFF" if total_score < -0.3 else "NEUTRAL"
-    return {"bias": bias, "score": round(total_score, 2), "factor_details": {}}
+    missing = [k for k, v in raw.items() if v is None]
+    coverage = round(sum(WEIGHTS[k] for k in raw if raw[k] is not None) / sum(WEIGHTS.values()), 4)
+
+    res = calculate_risk_score(
+        cn_us_spread=raw["cn_us_spread"],
+        cn_us_spread_trend=None,          # 缺历史序列无法判方向，传 None 让后端按纯水平分档
+        m1_m2_spread=raw["m1_m2_spread"],
+        m1_m2_spread_trend=m1m2.get("trend"),
+        vix=raw["vix"],
+        north_money_3d=raw["north_money"],
+        credit_spread=raw["credit_spread"],
+    )
+
+    enough = coverage >= 0.7
+    if not enough:
+        print(f"  [WARN] 因子覆盖率 {coverage:.0%}，缺失 {missing} -> bias 降级 INCOMPLETE（不再伪装 NEUTRAL）")
+
+    factor_details = {
+        f.name: {"value": f.value, "signal": f.signal, "weight": f.weight,
+                 "contribution": round(f.contribution, 4), "trend": f.trend, "view": f.view}
+        for f in res.factor_details
+    }
+    return {
+        "bias": res.bias if enough else "INCOMPLETE",
+        "raw_bias": res.bias,
+        "score": res.score if enough else None,
+        "partial_score": res.score,
+        "label": res.label if enough else "数据不足",
+        "coverage": coverage,
+        "status": "ok" if enough else ("partial" if coverage > 0 else "failed"),
+        "missing": missing,
+        "confidence": res.confidence,
+        "cn_us_spread_trend_source": "missing",
+        "factor_details": factor_details,
+        "inputs": raw,
+    }
 
 
 def push_to_github(data: dict, filename: str = "all_indicators.json") -> bool:
@@ -245,8 +480,32 @@ def main():
     assets_out = merge.build_assets(merged)
     overview = calculate_signals(fred_for_signals, china_data)
 
+    valid = sum(1 for v in merged.values() if v["value"] is not None)
+    total = len(merged)
+
+    # 历史缺陷：meta.status 曾硬编码 "success"，无论缺多少数据源都报成功，
+    # 结果是工作流常年绿灯、前端看到的是静默退化的 NEUTRAL。现按真实覆盖情况定级。
+    signal_status = overview.get("status", "unknown")
+    signal_cov = overview.get("coverage", 0.0)
+    china_ok = sum(1 for v in china_data.values() if isinstance(v, dict) and v.get("value") is not None)
+    if valid == 0:
+        meta_status = "failed"
+    elif signal_status == "ok":
+        meta_status = "success"
+    else:
+        meta_status = "partial"
+
     output = {
-        "meta": {"updated_at": datetime.now().isoformat(), "data_date": date.today().isoformat(), "status": "success"},
+        "meta": {
+            "updated_at": datetime.now().isoformat(),
+            "data_date": date.today().isoformat(),
+            "status": meta_status,
+            "source_coverage": f"{valid}/{total}",
+            "china_fields_ok": china_ok,
+            "signal_status": signal_status,
+            "signal_coverage": signal_cov,
+            "missing_factors": overview.get("missing", []),
+        },
         "overview": overview,
         "china": china_data,
         "fred": fred_for_signals,
@@ -254,20 +513,23 @@ def main():
     }
 
     freshness = storage.assess_freshness(output["meta"]["updated_at"])
-    valid = sum(1 for v in merged.values() if v["value"] is not None)
-    total = len(merged)
     print(f"\n  覆盖: {valid}/{total} ({freshness})")
 
     print("\n[Storage] 分层存储...")
     storage.save_latest(output, freshness=freshness)
     storage.save_archive(output)
-    storage.update_meta(date.today().isoformat(), freshness, {k: v["source"] for k, v in merged.items()}, total, valid)
+    storage.update_meta(date.today().isoformat(), freshness, {k: v["source"] for k, v in merged.items()}, total, valid, meta_status)
     print(f"  已保存: data/all_indicators.json")
 
     print("\n[Push] 推送 GitHub...")
     pushed = push_to_github(output)
     if not pushed:
         print("  [WARN] GitHub 推送失败，数据已存本地")
+
+    print(f"\n[Health] status={meta_status} signal={signal_status} "
+          f"signal_cov={signal_cov:.0%} sources={valid}/{total} china_ok={china_ok}")
+    if meta_status != "success":
+        print(f"  [ALERT] 本次数据不完整，缺失因子: {overview.get('missing')}")
 
     print("\n" + "=" * 50)
     print("完成!")

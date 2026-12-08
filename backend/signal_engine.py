@@ -19,9 +19,24 @@ WEIGHTS = {
 
 # ============ 打分规则 ============
 def score_cn_us_spread(value: Optional[float], trend: str = "持平") -> int:
-    """中美利差打分"""
+    """中美利差打分
+
+    trend 传 None 表示"趋势未知"（没有历史序列可判方向），此时退化为纯水平分档。
+    历史缺陷：原实现只有"水平 + 方向"双条件，趋势缺失时所有分支都不命中、
+    静默返回 0，等于把 -333bp 的深度倒挂当成"中性"。
+    """
     if value is None:
         return 0
+    if trend is None:
+        if value > -150:
+            return 2
+        elif value > -200:
+            return 1
+        elif value > -250:
+            return 0
+        elif value > -300:
+            return -1
+        return -2
     if value > -150 and trend == "收窄":
         return 2
     elif -200 <= value <= -150 and trend == "收窄":
@@ -35,9 +50,22 @@ def score_cn_us_spread(value: Optional[float], trend: str = "持平") -> int:
     return 0
 
 def score_m1_m2_spread(value: Optional[float], trend: str = "持平") -> int:
-    """M1-M2剪刀差打分"""
+    """M1-M2剪刀差打分
+
+    trend 传 None 表示"趋势未知"，退化为纯水平分档（同 score_cn_us_spread 的问题）。
+    """
     if value is None:
         return 0
+    if trend is None:
+        if value > -3:
+            return 2
+        elif value > -5:
+            return 1
+        elif value > -8:
+            return 0
+        elif value > -12:
+            return -1
+        return -2
     if value > -3 and trend == "收窄":
         return 2
     elif -8 <= value <= -3 and trend == "收窄":
