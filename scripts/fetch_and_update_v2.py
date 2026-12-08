@@ -120,6 +120,42 @@ def _sanity(name, value, lo, hi):
     return v
 
 
+def _ak_call(ak, names, **kwargs):
+    """按顺序尝试 akshare 接口名，返回第一个成功且有数据的 DataFrame。
+
+    历史缺陷：脚本原先硬写单个接口名。akshare 1.20.x 起多个接口改名
+    （macro_china_money_supply→_em、macro_china_lpr→interest_rate_lpr_em、
+    bond_zh_us_rate→bond_zh_us_yield_em、macro_china_shrzgm→macro_china_social_financing），
+    直接调用抛 AttributeError 后整块中国数据变空，而 meta 仍可能写 success。
+    这里做成"新名优先、旧名兜底"，版本升级或降级都不会静默失效。
+    """
+    if ak is None:
+        return None
+    import time
+    tried = []
+    for name in names:
+        fn = getattr(ak, name, None)
+        if fn is None:
+            tried.append(f"{name}:无此接口")
+            continue
+        # 东财等数据源存在偶发 ConnectionReset，单次失败不代表接口失效，重试一次再判死。
+        for attempt in range(2):
+            try:
+                df = fn(**kwargs)
+                if df is not None and len(df) > 0:
+                    print(f"  [AK] {name} 命中（{len(df)} 行）")
+                    return df
+                tried.append(f"{name}:空表")
+                break
+            except Exception as e:
+                if attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                tried.append(f"{name}:{str(e)[:60]}")
+    print(f"  [WARN] 接口全部不可用 -> {'; '.join(tried)}")
+    return None
+
+
 def fetch_china_data() -> dict:
     print("\n[China/AKShare] 拉取中国数据...")
     try:
@@ -157,7 +193,9 @@ def fetch_china_data() -> dict:
 
     # 财新制造业PMI（独立接口；失败即留空，不再用非制造业冒名）
     try:
-        df = ak.macro_china_cx_pmi_yearly()
+        df = _ak_call(ak, ["macro_china_cx_pmi_yearly", "macro_china_pmi_cx", "macro_china_cx_pmi"])
+        if df is None:
+            raise ValueError("当前 akshare 版本已移除财新 PMI 接口，且无替代接口")
         row, period = _latest_row(df)
         v = None
         if row is not None:
@@ -205,13 +243,17 @@ def fetch_china_data() -> dict:
     # 与后端 score_m1_m2_spread 的语义不符（它要的是环比方向），导致剪刀差改善也只拿 0 分。
     # 现改为"最新期 vs 上一期"判断方向。
     try:
-        df = ak.macro_china_money_supply()
+        df = _ak_call(ak, ["macro_china_money_supply_em", "macro_china_money_supply"])
+        if df is None:
+            raise ValueError("接口不可用（新旧名称均失败）")
         row, period = _latest_row(df)
         if row is None:
             raise ValueError("空表")
         cols = df.columns.tolist()
-        m1_col = [c for c in cols if 'M1' in str(c) and '同比' in str(c)][0]
-        m2_col = [c for c in cols if 'M2' in str(c) and '同比' in str(c)][0]
+        m1_col = _pick_col(cols, ["M1", "同比"], ["环比", "数量"])
+        m2_col = _pick_col(cols, ["M2", "同比"], ["环比", "数量"])
+        if m1_col is None or m2_col is None:
+            raise ValueError(f"未找到 M1/M2 同比列: {cols}")
         m1_yoy = _sanity("cn_m1_yoy", row.get(m1_col), -30, 60)
         m2_yoy = _sanity("cn_m2_yoy", row.get(m2_col), -30, 60)
         if m1_yoy is None or m2_yoy is None:
@@ -253,8 +295,10 @@ def fetch_china_data() -> dict:
     # （cn_lpr_1y=5.71，那是旧贷款基准利率，不是 LPR）。现改为按日期取最新期 + 区间校验，
     # 并允许向前回溯（LPR 只在调整日更新，最新行可能为空）。
     try:
-        df = ak.macro_china_lpr()
-        if df is None or len(df) == 0:
+        df = _ak_call(ak, ["interest_rate_lpr_em", "macro_china_lpr"])
+        if df is None:
+            raise ValueError("接口不可用（新旧名称均失败）")
+        if len(df) == 0:
             raise ValueError("空表")
         cols = df.columns.tolist()
         cand = [c for c in cols if 'LPR' in str(c).upper() and '5' not in str(c)]
@@ -285,11 +329,13 @@ def fetch_china_data() -> dict:
 
     # 中债收益率（改用 bond_zh_us_rate：bond_china_yield 已停更至2021，且列名"曲线名称"原匹配"债券类型"永远失败）
     try:
-        df = ak.bond_zh_us_rate()
+        df = _ak_call(ak, ["bond_zh_us_yield_em", "bond_zh_us_rate"])
         if df is not None and len(df) > 0:
             row, period = _latest_row(df)
             col10 = _pick_col(df.columns.tolist(), ['中国', '10年']) or '中国国债收益率10年'
-            val_10y = _sanity("cn_10y_yield", row.get(col10) if row else None, 0.3, 8.0)
+            # 历史缺陷：原写法 `row.get(col10) if row else None`，row 是 pandas Series，
+            # 直接用真值判断会抛 "truth value of a Series is ambiguous"，整段中债收益率被吞成空值。
+            val_10y = _sanity("cn_10y_yield", row.get(col10) if row is not None else None, 0.3, 8.0)
             if val_10y is not None:
                 result["cn_10y_yield"] = {"value": val_10y, "name": "10Y中债收益率", "period": period, "source": "AKShare"}
                 print(f"  cn_10y_yield: {val_10y}%")
@@ -336,14 +382,27 @@ def fetch_china_data() -> dict:
 
     # 社融增量（macro_china_shrzgm 可用，单位：亿元）
     try:
-        df = ak.macro_china_shrzgm()
+        df = _ak_call(ak, ["macro_china_social_financing", "macro_china_shrzgm"])
+        if df is None:
+            raise ValueError("接口不可用（新旧名称均失败）")
         row, period = _latest_row(df)
         if row is None:
             raise ValueError("空表")
         cols = df.columns.tolist()
         c = _pick_col(cols, ['社会融资规模增量']) or _pick_col(cols, ['社会融资'])
         val = _sanity("cn_social_financing", row.get(c) if c else None, -1000, 100000)
-        result["cn_social_financing"] = {"value": val, "name": "社融增量", "period": period, "source": "AKShare"}
+        # 该接口更新频率不稳，若最新期距当前超过 3 个月，显式标记陈旧，避免旧值冒充当月数据。
+        stale = False
+        per = _parse_period(period)
+        if per and len(per) >= 6:
+            import datetime as _dt
+            _now = _dt.date.today()
+            gap = (_now.year - int(per[:4])) * 12 + (_now.month - int(per[4:6]))
+            if gap > 3:
+                stale = True
+                print(f"  [WARN] 社融数据陈旧：最新期 {period}，已 {gap} 个月未更新")
+        result["cn_social_financing"] = {"value": val, "name": "社融增量", "period": period,
+                                        "source": "AKShare", "stale": stale}
         if val is not None:
             print(f"  cn_social_financing: {val} 亿元 ({period})")
     except Exception as e:
