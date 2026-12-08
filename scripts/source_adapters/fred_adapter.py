@@ -54,6 +54,7 @@ def fetch_fred_series(series_id: str, api_key: str = "") -> SourceResult:
     }
 
     last_err = None
+    data = None
     for attempt in range(2):
         try:
             resp = requests.get(url, params=params, timeout=25)
@@ -61,12 +62,13 @@ def fetch_fred_series(series_id: str, api_key: str = "") -> SourceResult:
                 last_err = f"HTTP {resp.status_code}: {resp.text[:200]}"
                 continue
             data = resp.json()
+            last_err = None
             break
         except Exception as e:
             last_err = f"{type(e).__name__}: {e}"
             data = None
-    if last_err is not None and (data is None or "observations" not in data):
-        return SourceResult(value=None, source="FRED", date=None, quality="fallback", error=last_err)
+    if last_err is not None or data is None:
+        return SourceResult(value=None, source="FRED", date=None, quality="fallback", error=last_err or "empty response")
 
     try:
         if "error" in data:
