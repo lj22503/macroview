@@ -518,7 +518,10 @@ def main():
     print("\n[FRED] 拉取 FRED 数据...")
     fred_results = fetch_all_fred()
     for k, r in fred_results.items():
-        print(f"  {k}: {r.value} ({r.source}, {r.quality})")
+        if r.value is None:
+            print(f"  {k}: NULL (error={r.error})")
+        else:
+            print(f"  {k}: {r.value} ({r.source}, {r.quality})")
 
     print("\n[yfinance] yfinance 已放弃直连（429），美股指数由 FRED/AKShare 覆盖；nk225/move_idx 由 Yahoo Chart API 直连补充")
     yf_results = fetch_yahoo_assets()
