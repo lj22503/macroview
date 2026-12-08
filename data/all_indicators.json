@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-12-08T11:46:30.319884",
+    "updated_at": "2026-12-08T12:32:45.549102",
     "data_date": "2026-12-08",
     "status": "partial",
     "source_coverage": "4/22",
@@ -282,7 +282,7 @@
       "quality": "fallback"
     },
     "usd_cnh": {
-      "value": 6.6723,
+      "value": 6.6734,
       "source": "AKShare",
       "date": "2026-12-08",
       "quality": "live"
