@@ -1,7 +1,7 @@
 {
   "meta": {
-    "updated_at": "2026-12-08T18:57:46.547424",
-    "data_date": "2026-12-08",
+    "updated_at": "2026-12-09T11:51:25.394187",
+    "data_date": "2026-12-09",
     "status": "success",
     "source_coverage": "19/22",
     "china_fields_ok": 10,
@@ -23,7 +23,7 @@
     "cn_us_spread_trend_source": "missing",
     "factor_details": {
       "cn_us_spread": {
-        "value": -346.39,
+        "value": -347.32,
         "signal": -2,
         "weight": 0.2,
         "contribution": -0.4,
@@ -64,7 +64,7 @@
       }
     },
     "inputs": {
-      "cn_us_spread": -346.39,
+      "cn_us_spread": -347.32,
       "m1_m2_spread": -2.7,
       "vix": 23.26,
       "north_money": -17.36,
@@ -90,15 +90,15 @@
       "source": "AKShare"
     },
     "cn_cpi_yy": {
-      "value": 0.7,
+      "value": 0.6,
       "name": "CPI同比",
-      "period": "2026年10月份",
+      "period": "2026年11月份",
       "source": "AKShare"
     },
     "cn_ppi_yy": {
-      "value": 5.7,
+      "value": 5.3,
       "name": "PPI同比",
-      "period": "2026年10月份",
+      "period": "2026年11月份",
       "source": "AKShare"
     },
     "cn_m1_m2_spread": {
@@ -119,9 +119,9 @@
       "source": "AKShare"
     },
     "cn_10y_yield": {
-      "value": 1.5461,
+      "value": 1.5368,
       "name": "10Y中债收益率",
-      "period": "2026-12-08",
+      "period": "2026-12-09",
       "source": "AKShare"
     },
     "north_money_3d": {
@@ -152,21 +152,21 @@
       "quality": "live"
     },
     "move_idx": {
-      "value": 94.4569,
+      "value": 93.512,
       "source": "YahooChart",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "us_10y_yield": {
       "value": 5.01,
       "source": "FRED",
-      "date": "2026-12-04",
+      "date": "2026-12-07",
       "quality": "live"
     },
     "us_2y_yield": {
       "value": 4.79,
       "source": "FRED",
-      "date": "2026-12-04",
+      "date": "2026-12-07",
       "quality": "live"
     },
     "us_core_pce_yy": {
@@ -194,9 +194,9 @@
       "quality": "live"
     },
     "on_rrp_balance": {
-      "value": 0.686,
+      "value": 0.481,
       "source": "FRED",
-      "date": "2026-12-07",
+      "date": "2026-12-08",
       "quality": "live"
     },
     "fed_funds_rate": {
@@ -256,15 +256,15 @@
       "quality": "fallback"
     },
     "nk225": {
-      "value": 60012.33,
+      "value": 59354.99,
       "source": "YahooChart",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "gold_spot": {
-      "value": 808.71,
+      "value": 812.47,
       "source": "AKShare",
-      "date": "2026-12-06",
+      "date": "2026-12-07",
       "quality": "live"
     },
     "wti_oil": {
@@ -274,15 +274,15 @@
       "quality": "live"
     },
     "usd_cnh": {
-      "value": 6.6735,
+      "value": 6.6748,
       "source": "AKShare",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "usd_jpy": {
-      "value": 159.28,
+      "value": 160.55,
       "source": "FRED",
-      "date": "2026-11-23",
+      "date": "2026-12-04",
       "quality": "live"
     },
     "btc_usd": {
