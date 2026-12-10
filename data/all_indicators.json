@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at": "2026-12-10T14:44:13.357450",
+    "updated_at": "2026-12-10T23:22:22.547091",
     "data_date": "2026-12-10",
     "status": "success",
     "source_coverage": "19/22",
@@ -23,7 +23,7 @@
     "cn_us_spread_trend_source": "missing",
     "factor_details": {
       "cn_us_spread": {
-        "value": -348.55,
+        "value": -339.55,
         "signal": -2,
         "weight": 0.2,
         "contribution": -0.4,
@@ -55,7 +55,7 @@
         "view": "外资观望"
       },
       "credit_spread": {
-        "value": 360.0,
+        "value": 365.0,
         "signal": 1,
         "weight": 0.25,
         "contribution": 0.25,
@@ -64,11 +64,11 @@
       }
     },
     "inputs": {
-      "cn_us_spread": -348.55,
+      "cn_us_spread": -339.55,
       "m1_m2_spread": -2.7,
       "vix": 20.73,
       "north_money": -17.36,
-      "credit_spread": 360.0
+      "credit_spread": 365.0
     }
   },
   "china": {
@@ -152,21 +152,21 @@
       "quality": "live"
     },
     "move_idx": {
-      "value": 84.733,
+      "value": 86.0886,
       "source": "YahooChart",
       "date": "2026-12-10",
       "quality": "live"
     },
     "us_10y_yield": {
-      "value": 5.01,
+      "value": 4.92,
       "source": "FRED",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "us_2y_yield": {
-      "value": 4.83,
+      "value": 4.78,
       "source": "FRED",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "us_core_pce_yy": {
@@ -188,15 +188,15 @@
       "quality": "fallback"
     },
     "fed_balance_sheet": {
-      "value": 6737773.0,
+      "value": 6743107.0,
       "source": "FRED",
-      "date": "2026-12-02",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "on_rrp_balance": {
-      "value": 0.281,
+      "value": 2.645,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live"
     },
     "fed_funds_rate": {
@@ -212,9 +212,9 @@
       "quality": "live"
     },
     "hy_spread_oas": {
-      "value": 360.0,
+      "value": 365.0,
       "source": "FRED",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "ted_spread": {
@@ -224,9 +224,9 @@
       "quality": "live"
     },
     "spx": {
-      "value": 7257.08,
+      "value": 7258.07,
       "source": "FRED",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "btc_usd": {
@@ -238,9 +238,9 @@
   },
   "assets": {
     "spx": {
-      "value": 7257.08,
+      "value": 7258.07,
       "source": "FRED",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "hs300": {
@@ -274,7 +274,7 @@
       "quality": "live"
     },
     "usd_cnh": {
-      "value": 6.6791,
+      "value": NaN,
       "source": "AKShare",
       "date": "2026-12-10",
       "quality": "live"
