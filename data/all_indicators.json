@@ -1,10 +1,10 @@
 {
   "meta": {
-    "updated_at": "2026-12-11T13:02:27.387530",
+    "updated_at": "2026-12-11T15:34:59.265858",
     "data_date": "2026-12-11",
     "status": "success",
-    "source_coverage": "22/22",
-    "china_fields_ok": 11,
+    "source_coverage": "20/22",
+    "china_fields_ok": 10,
     "signal_status": "ok",
     "signal_coverage": 1.0,
     "missing_factors": [],
@@ -13,8 +13,8 @@
   "overview": {
     "bias": "NEUTRAL",
     "raw_bias": "NEUTRAL",
-    "score": 0.25,
-    "partial_score": 0.25,
+    "score": 0.1,
+    "partial_score": 0.1,
     "label": "结构分化",
     "primary_driver": [
       "高收益债利差"
@@ -33,7 +33,7 @@
     "cn_us_spread_trend_source": "missing",
     "factor_details": {
       "cn_us_spread": {
-        "value": -339.55,
+        "value": -340.27,
         "signal": -2,
         "weight": 0.0,
         "contribution": -0.0,
@@ -51,13 +51,13 @@
         "narrative": "M1 增速仍低于 M2，负差较前期收窄"
       },
       "vix": {
-        "value": 20.73,
-        "signal": 0,
+        "value": 26.23,
+        "signal": -1,
         "weight": 0.15,
-        "contribution": 0.0,
-        "trend": "平稳",
-        "view": "波动正常区间",
-        "narrative": "VIX 处于历史常态区间"
+        "contribution": -0.15,
+        "trend": "偏高",
+        "view": "波动率偏高",
+        "narrative": "VIX 高于常态区间，期权定价的预期波动上升"
       },
       "north_money": {
         "value": -17.36,
@@ -69,7 +69,7 @@
         "narrative": "可得口径下北向净额接近零，方向不明"
       },
       "credit_spread": {
-        "value": 365.0,
+        "value": 376.0,
         "signal": 1,
         "weight": 0.25,
         "contribution": 0.25,
@@ -79,11 +79,11 @@
       }
     },
     "inputs": {
-      "cn_us_spread": -339.55,
+      "cn_us_spread": -340.27,
       "m1_m2_spread": -2.7,
-      "vix": 20.73,
+      "vix": 26.23,
       "north_money": -17.36,
-      "credit_spread": 365.0
+      "credit_spread": 376.0
     }
   },
   "china": {
@@ -100,9 +100,8 @@
       "source": "AKShare"
     },
     "cn_pmi_caixin": {
-      "value": 49.5,
+      "value": null,
       "name": "财新制造业PMI",
-      "period": "2025-09-01",
       "source": "AKShare"
     },
     "cn_cpi_yy": {
@@ -135,9 +134,9 @@
       "source": "AKShare"
     },
     "cn_10y_yield": {
-      "value": 1.5245,
+      "value": 1.5173,
       "name": "10Y中债收益率",
-      "period": "2026-12-10",
+      "period": "2026-12-11",
       "source": "AKShare"
     },
     "north_money_3d": {
@@ -162,13 +161,13 @@
   },
   "fred": {
     "vix": {
-      "value": 20.73,
+      "value": 26.23,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live"
     },
     "move_idx": {
-      "value": 86.09,
+      "value": 88.5,
       "date": "2026-12-11",
       "source": "fininfostation"
     },
@@ -226,9 +225,9 @@
       "quality": "live"
     },
     "hy_spread_oas": {
-      "value": 365.0,
+      "value": 376.0,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live"
     },
     "ted_spread": {
@@ -238,14 +237,14 @@
       "quality": "live"
     },
     "spx": {
-      "value": 7258.07,
+      "value": 7046.57,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live",
-      "ytd": 5.83,
-      "ytd_start": 6858.4702,
-      "ytd_start_date": "2026-01-02",
-      "ytd_source": "index_us_stock_sina"
+      "ytd": null,
+      "ytd_start": null,
+      "ytd_start_date": null,
+      "ytd_source": null
     },
     "btc_usd": {
       "value": 47324.78,
@@ -256,41 +255,41 @@
   },
   "assets": {
     "spx": {
-      "value": 7258.07,
+      "value": 7046.57,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live",
-      "ytd": 5.83,
-      "ytd_start": 6858.4702,
-      "ytd_start_date": "2026-01-02",
-      "ytd_source": "index_us_stock_sina"
+      "ytd": null,
+      "ytd_start": null,
+      "ytd_start_date": null,
+      "ytd_source": null
     },
     "hs300": {
-      "value": 4016.948,
-      "source": "AKShare",
-      "date": "2026-12-10",
-      "quality": "live",
-      "ytd": -14.85,
-      "ytd_start": 4717.75,
-      "ytd_start_date": "2026-01-05",
-      "ytd_source": "stock_zh_index_daily_em"
+      "value": null,
+      "source": "unavailable",
+      "date": null,
+      "quality": "fallback",
+      "ytd": null,
+      "ytd_start": null,
+      "ytd_start_date": null,
+      "ytd_source": null
     },
     "hsi": {
-      "value": 22424.42969,
-      "source": "AKShare",
-      "date": "2026-12-10",
-      "quality": "live",
-      "ytd": -14.86,
-      "ytd_start": 26338.4707,
-      "ytd_start_date": "2026-01-02",
-      "ytd_source": "stock_hk_index_daily_sina"
+      "value": null,
+      "source": "unavailable",
+      "date": null,
+      "quality": "fallback",
+      "ytd": null,
+      "ytd_start": null,
+      "ytd_start_date": null,
+      "ytd_source": null
     },
     "nk225": {
-      "value": 57907.6406,
+      "value": 57564.61,
       "source": "AKShare/Sina",
       "date": "2026-12-11",
-      "quality": "fallback",
-      "ytd": 11.72,
+      "quality": "live",
+      "ytd": 11.06,
       "ytd_start": 51832.8,
       "ytd_start_date": "2026-01-05",
       "ytd_source": "AKShare/Sina"
@@ -308,7 +307,7 @@
       "quality": "live"
     },
     "usd_cnh": {
-      "value": 6.6824,
+      "value": 6.6816,
       "source": "AKShare",
       "date": "2026-12-11",
       "quality": "live"
@@ -327,77 +326,10 @@
     }
   },
   "changes": {
-    "generated_at": "2026-12-11T13:02:27",
+    "generated_at": "2026-12-11T15:34:59",
     "current_date": "2026-12-11",
-    "previous_date": "2026-12-10",
-    "top": [
-      {
-        "key": "us_ism_pmi",
-        "label": "美国 ISM 制造业 PMI",
-        "prev": 48.7,
-        "current": 55.4,
-        "delta": 6.7,
-        "unit": "",
-        "flag": "从收缩转扩张",
-        "source": "MacroDataHub(ISM)",
-        "score": 0.137577
-      },
-      {
-        "key": "vix",
-        "label": "VIX 波动率",
-        "prev": 21.83,
-        "current": 20.73,
-        "delta": -1.1,
-        "unit": "",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.050389
-      },
-      {
-        "key": "nk225",
-        "label": "日经 225",
-        "prev": 59814.04,
-        "current": 57907.6406,
-        "delta": -1906.3994,
-        "unit": "",
-        "flag": "",
-        "source": "AKShare/Sina",
-        "score": 0.031872
-      },
-      {
-        "key": "move_idx",
-        "label": "MOVE 债市波动率",
-        "prev": 88.736,
-        "current": 86.09,
-        "delta": -2.646,
-        "unit": "",
-        "flag": "",
-        "source": "fininfostation",
-        "score": 0.029819
-      },
-      {
-        "key": "us_10y_yield",
-        "label": "美债 10 年期收益率",
-        "prev": 5.01,
-        "current": 4.92,
-        "delta": -0.09,
-        "unit": "%",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.017964
-      },
-      {
-        "key": "hy_spread_oas",
-        "label": "高收益债 OAS",
-        "prev": 360.0,
-        "current": 365.0,
-        "delta": 5.0,
-        "unit": "bp",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.013889
-      }
-    ],
-    "count": 13
+    "previous_date": null,
+    "top": [],
+    "count": 0
   }
 }
