@@ -1,322 +1,596 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { fetchDashboard } from '../api/macroApi';
-import VIXChart from './VIXChart';
+import { buildViewModel } from '../lib/decisionModel';
+import { ROLE_TONE } from '../lib/chains';
 import '../styles/dashboard.css';
 
-// 指标解释数据（从 docs/页面指标解释.txt）
+// 指标词典：定义与口径说明（只说明读数含义，不做因果推断）
 const FIELD_EXPLANATIONS = {
-  // === 中国内核模块 ===
-  '官方制造业PMI': '经济体温计。>50=经济在扩张（发热），<50=在收缩（发冷）。每月第一个公布，最领先指标。',
-  '财新制造业PMI': '中小企业+出口景气度。与官方PMI背离时需警惕（可能反映结构分化）。',
-  'M1-M2剪刀差': '企业花钱意愿指数。收窄=企业敢花钱，经济变好；走阔=企业躺平，经济萎靡。',
-  'CPI同比': '物价涨速。<1%=通缩（东西太便宜），>3%=通胀（东西太贵），1-2%最舒服。',
-  'PPI同比': '工厂产品卖得好不好。负值=打折也卖不动（利润承压），正值=能涨价（利润改善）。',
-  'LPR (1年)': '企业贷款基准利率。下调=宽松（利好），上调=收紧（利空）。',
-  '社融增量': '实体经济拿到多少资金。回升=信用扩张（利好），回落=借不到钱（利空）。',
-  '北向资金': '外资买卖A股的金额。持续流入=外资看好，持续流出=外资撤退。',
-
-  // === 全球宏观模块 ===
-  '美国ISM PMI': '全球经济风向标。>50=美国经济好（利好全球），<50=美国经济差（拖累全球）。',
-  '核心PCE': '美联储最关心的通胀指标。>3%=不能降息（利空），<2.5%=可以降息（利好全球）。',
-  '美国CPI同比': '公众通胀数据，市场波动最大的通胀指标。超预期→股跌债涨。',
-  '联邦基金利率': '美国基准利率（美联储政策利率）。高位=全球流动性收紧。',
-  '美联储资产负债表': '全球资金水龙头。扩表=放水（利好），缩表=抽水（利空）。',
-  '隔夜逆回购': '市场闲钱多少。规模大=资金充裕，接近0=流动性紧张预警。',
-
-  // === 美元与流动性模块 ===
-  'DXY美元指数': '美元强弱。>105=强势美元（压制A股），<100=弱势美元（利好A股）。',
-  '中美利差': '外资流向总开关。收窄=资本回流中国（利好），走阔=资本外逃（利空）。',
-  'USD/CNH': '人民币汇率。>7.30=贬值压力（利空A股），<7.10=升值（利好）。',
-  'USD/JPY': '套息交易温度。日元急升=套息平仓（危险信号，可能引发流动性危机）。',
-
-  // === 全球核心资产模块 ===
-  '标普500': '美股大盘。涨=全球风险偏好高，跌=全球避险。',
-  '沪深300': 'A股大盘。中国最大300家公司，A股成绩单。',
-  '恒生指数': '港股晴雨表。对全球流动性特别敏感，美元强时港股通常承压。',
-  '日经225': '日本股市。套息交易+出口导向，对全球流动性高度敏感。',
-  '黄金': '避险资产。地缘风险+实际利率下行时上涨。',
-  'WTI原油': '通胀油门。>90$=通胀压力大（利空），<70$=通胀压力小（利好）。',
-  '比特币': '极致Risk On流动性末梢。流动性极度充裕时上涨，流动性危机时暴跌。',
-  '10Y美债收益率': '全球资产定价之锚。收益率上行=利率冲击（利空成长股）。',
-  '10Y中债收益率': '人民币资产定价锚。与美债利差影响外资流向。',
-
-  // === 波动率与风险模块 ===
-  'VIX恐慌指数': '全球心跳。VIX>25=市场恐慌（利空），<15=过度自满（警惕变盘）。',
-  'MOVE指数': '债市恐慌温度。急升=债券市场剧烈波动，预示更大风险。',
-  '高收益债利差': '企业借钱难易度。>600bp=危险（可能爆发危机），<450bp=安全。',
-  'A股VIX': 'A股恐慌指数。>35=A股恐慌性抛售（可能见底），<15=过于平静（警惕变盘）。',
-
-  // === 顶层概览 ===
-  '全球风险偏好': '就像开车时的红绿灯。RISK_ON=绿灯（可加速进攻），RISK_OFF=红灯（踩刹车防守），NEUTRAL=黄灯（减速观察）。',
-  '置信度': '这个判断有多大的把握。置信度越高，越值得相信当前的信号。',
-  '权益仓位建议': '现在建议把多少比例的钱买股票。剩下的是债券/黄金/现金。',
-  '主要驱动因素': '今天市场上涨/下跌的主要原因。告诉你需要盯住什么因素。',
+  '官方制造业PMI': '国家统计局按月公布的制造业采购经理调查扩散指数，50 为荣枯线：高于 50 表示受访企业景气度环比扩张，低于 50 表示收缩。',
+  '财新制造业PMI': '财新公布的制造业 PMI，样本偏中小与出口型企业，与官方 PMI 的样本范围不同，两者背离时反映的是样本差异。',
+  'M1-M2剪刀差': 'M1 同比增速减 M2 同比增速。M1 主要是企业活期存款与流通中现金，M2 在此基础上还包含定期存款与居民储蓄。数值为负表示活期资金增速慢于广义货币，读数本身不说明资金的具体用途。',
+  'CPI同比': '居民消费价格指数同比涨幅，衡量居民消费端的价格变化。',
+  'PPI同比': '工业生产者出厂价格指数同比涨幅，衡量工业品出厂端的价格变化。',
+  'LPR (1年)': '贷款市场报价利率（1 年期），由报价行报价形成，是贷款定价的参考基准。',
+  '社融增量': '社会融资规模增量，统计实体经济从金融体系获得的资金合计。该指标按月公布，期次滞后期通常为 1 至 2 个月。',
+  '北向资金': '沪深港通北向渠道的成交净额。2024 年 8 月起交易所已停止披露每日实时净买入金额，本页的 3 日累计按可得口径与有效交易日样本计算。',
+  '美国ISM PMI': '美国供应管理协会制造业 PMI，50 为荣枯线。',
+  '核心PCE': '美国个人消费支出价格指数（剔除食品与能源）同比，是美联储关注的通胀口径之一。',
+  '美国CPI同比': '美国居民消费价格指数同比。',
+  '联邦基金利率': '美国联邦基金利率目标区间。',
+  '美联储资产负债表': '美联储持有资产的总规模，扩表与缩表会改变银行体系的准备金水平。',
+  '隔夜逆回购': '美联储隔夜逆回购（ON RRP）余额，反映货币市场基金等机构的资金停放规模。',
+  'DXY美元指数': '美元对一篮子主要货币的汇率指数，数值上升表示美元相对走强。',
+  '中美利差': '中国 10 年期国债收益率减美国 10 年期国债收益率，单位 bp。为负即通常所说的倒挂，表示中国长端收益率低于美国。跨境资金的实际流向还同时受汇率预期、结售汇管理、套保成本等因素影响，单看利差不足以判断资金流向。',
+  'USD/CNH': '美元兑离岸人民币汇率，数值上升表示人民币相对美元贬值。',
+  'USD/JPY': '美元兑日元汇率，数值上升表示日元相对美元贬值。',
+  '标普500': '美国标普 500 指数。',
+  '沪深300': '沪深 300 指数，由沪深两市规模与流动性靠前的 300 只股票构成。',
+  '恒生指数': '香港恒生指数。',
+  '日经225': '日本日经 225 指数。',
+  '黄金': '伦敦金现货价格，单位美元/盎司。',
+  'WTI原油': 'WTI 原油期货价格，单位美元/桶。',
+  '比特币': '比特币兑美元价格。',
+  '10Y美债收益率': '美国 10 年期国债收益率，是全球资产定价常用的无风险利率参考。',
+  '10Y中债收益率': '中国 10 年期国债收益率，是国内长端利率的参考。',
+  'VIX恐慌指数': '芝加哥期权交易所波动率指数，由标普 500 期权隐含波动率计算，反映市场对未来 30 天波动的定价水平。',
+  'MOVE指数': 'ICE BofA 美债期权隐含波动率指数，衡量对象是国债市场而非股市。',
+  '高收益债利差': '美国高收益公司债相对同期限国债的利差（OAS），单位 bp，反映信用债的风险补偿水平。',
+  'A股VIX': 'A 股波动率指数，由对应期权隐含波动率计算。',
+  '全球风险偏好': '模型按各因子加权汇总得到的整体标签（RISK_ON / NEUTRAL / RISK_OFF），只表示当前因子综合方向，不含对后市的预测。',
+  '置信度': '模型给出的信号一致性程度：可用因子越多、方向越一致，数值越高。数值高只说明内部一致，不代表判断正确。',
+  '权益仓位建议': '按风险偏好标签给出的配置比例参考，由规则计算得出，不构成投资建议。',
+  '主要驱动因素': '本次评分中贡献绝对值较大的因子。',
 };
 
-// 获取信号颜色和文字
-const getSignalInfo = (signal) => {
-  if (signal > 0) return { class: 'signal-bull', text: '看多', color: 'var(--green)' };
-  if (signal < 0) return { class: 'signal-bear', text: '看空', color: 'var(--red)' };
-  return { class: 'signal-neutral', text: '中性', color: 'var(--yellow)' };
-};
+// 与 dashboard.css 的 .dc-alloc-1..4 对应；此前写成 alloc-1..4 导致仓位条四段与图例色块全部透明
+const ALLOC_CLASS = { equity: 'dc-alloc-1', bond: 'dc-alloc-2', gold: 'dc-alloc-3', cash: 'dc-alloc-4' };
 
-// 单个指标卡片（带 tooltip）
-function MetricCard({ title, value, unit = '', note, signal, explanation }) {
-  const [showTip, setShowTip] = useState(false);
-  const signalInfo = signal != null ? getSignalInfo(signal) : null;
-  const explanation_text = FIELD_EXPLANATIONS[title] || explanation || '';
+function fmtTime(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return String(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ============ 顶栏 ============ */
+function TopBar({ dataDate, updatedAt, onRefresh, loading, theme, onToggleTheme }) {
+  return (
+    <header className="dc-topbar">
+      <div className="dc-brand">
+        <span className="dc-brand-name">宏观视野</span>
+        <span className="dc-brand-div">/</span>
+        <span className="dc-brand-sub">MacroView</span>
+      </div>
+      <div className="dc-topbar-right">
+        <span className="dc-date">数据截至 {dataDate || '—'}</span>
+        <span className="dc-date dc-date-dim">更新 {fmtTime(updatedAt)}</span>
+        <button
+          className="dc-theme-toggle"
+          onClick={onToggleTheme}
+          aria-label={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
+          title={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
+        >
+          <span className="dc-theme-icon" aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+          <span>{theme === 'dark' ? '亮色' : '暗色'}</span>
+        </button>
+        <button className="dc-refresh" onClick={onRefresh} disabled={loading}>
+          {loading ? '刷新中' : '刷新'}
+        </button>
+      </div>
+    </header>
+  );
+}
+
+/* ============ 第一层：仪表盘 ============ */
+function Hero({ hero }) {
+  if (!hero) return null;
+  const hasAlloc = Array.isArray(hero.alloc) && hero.alloc.length > 0;
 
   return (
-    <div className="card">
-      <div className="title-row">
-        <div className="title">{title}</div>
-        {explanation_text && (
-          <button
-            className="info-btn"
-            onClick={() => setShowTip(v => !v)}
-            aria-label={`查看${title}的解释`}
-          >
-            ❓
-            {showTip && (
-              <div className="tooltip" style={{ top: '100%', left: 0 }}>
-                {explanation_text}
-              </div>
-            )}
-          </button>
+    <section className="dc-hero">
+      <div className="dc-hero-main">
+        <div className="dc-hero-status">
+          <span className={`dc-dot dc-dot-${hero.biasTone}`} />
+          <h1 className="dc-hero-title">{hero.biasText}</h1>
+          <span className="dc-hero-label">{hero.label}</span>
+        </div>
+
+        <div className="dc-lede-wrap">
+          <span className="dc-lede-tag">数据说明</span>
+          <p className="dc-lede">{hero.focus || '本次没有生成整体说明。'}</p>
+        </div>
+
+        {hasAlloc ? (
+          <div className="dc-alloc">
+            <div className="dc-alloc-bar">
+              {hero.alloc.map((a) => (
+                <div
+                  key={a.key}
+                  className={`dc-alloc-seg ${ALLOC_CLASS[a.key] || ''}`}
+                  style={{ width: `${a.pct}%` }}
+                  title={`${a.name} ${a.pct}%`}
+                >
+                  <span>{a.pct >= 12 ? a.pct : ''}</span>
+                </div>
+              ))}
+            </div>
+            <div className="dc-alloc-legend">
+              {hero.alloc.map((a) => (
+                <span key={a.key} className="dc-alloc-item">
+                  <i className={`dc-alloc-swatch ${ALLOC_CLASS[a.key] || ''}`} />
+                  {a.name} {a.pct}%
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="dc-alloc-empty">本次未给出仓位建议（数据覆盖不足）</div>
         )}
       </div>
-      <div className="number">
-        {value ?? '--'}
-        {unit && <span style={{ fontSize: 14, color: 'var(--text-dim)', marginLeft: 4 }}>{unit}</span>}
+
+      <aside className="dc-hero-side">
+        <div className="dc-kv">
+          <span className="dc-kv-k">风险评分</span>
+          <span className="dc-kv-v">{hero.score === null || hero.score === undefined ? '—' : hero.score}</span>
+        </div>
+        <div className="dc-kv">
+          <span className="dc-kv-k">信号置信度</span>
+          <span className="dc-kv-v">{hero.confidence === null || hero.confidence === undefined ? '—' : `${hero.confidence}%`}</span>
+        </div>
+        <div className="dc-kv">
+          <span className="dc-kv-k">数据覆盖</span>
+          <span className="dc-kv-v">{hero.coverage || '—'}</span>
+        </div>
+        {hero.drivers.length > 0 && (
+          <div className="dc-drivers">
+            <span className="dc-kv-k">主要驱动</span>
+            <div className="dc-driver-tags">
+              {hero.drivers.map((d) => (
+                <span key={d.key} className="dc-tag">{d.name}</span>
+              ))}
+            </div>
+          </div>
+        )}
+      </aside>
+    </section>
+  );
+}
+
+
+/* ============ 第二层：体检报告卡 ============ */
+function Thermo({ position, tone, scale }) {
+  return (
+    <div className="dc-thermo">
+      <div className="dc-track">
+        <span className="dc-track-zone dc-zone-bad" />
+        <span className="dc-track-zone dc-zone-flat" />
+        <span className="dc-track-zone dc-zone-good" />
+        {position !== null && (
+          <span
+            className={`dc-knob dc-knob-${tone}`}
+            style={{ left: `${position}%` }}
+          />
+        )}
       </div>
-      {note && <div className="note">{note}</div>}
-      {signalInfo && (
-        <span className={`signal ${signalInfo.class}`} style={{ color: signalInfo.color }}>
-          {signalInfo.text}
-        </span>
-      )}
+      <div className="dc-scale">
+        <span>{scale[0]}</span>
+        <span>{scale[1]}</span>
+        <span>{scale[2]}</span>
+      </div>
     </div>
   );
+}
+
+function HealthCard({ card }) {
+  const [open, setOpen] = useState(false);
+  const verdict = card.verdict;
+  const evidence = verdict?.evidence || [];
+  const conflict = verdict?.conflict || null;
+
+  return (
+    <article className={`dc-card dc-card-${card.tone}`}>
+      <h2 className="dc-card-q">{card.question}</h2>
+      <p className={`dc-card-headline dc-val-${card.tone}`}>{card.headline}</p>
+
+      <Thermo position={card.position} tone={card.tone} scale={card.scale} />
+
+      {evidence.length > 0 && (
+        <div className="dc-evidence">
+          <h3 className="dc-evidence-head">支撑这个判断的读数</h3>
+          <ul className="dc-evidence-list">
+            {evidence.map((e) => (
+              <li className="dc-evidence-item" key={e.label}>
+                <span className="dc-evidence-label">{e.label}</span>
+                <span className="dc-evidence-value">{e.text}</span>
+                {e.note && <span className="dc-evidence-note">{e.note}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {conflict && (
+        <div className="dc-conflict">
+          <div className="dc-conflict-head">
+            <span className="dc-conflict-tag">读数打架</span>
+            <h3>{conflict.title}</h3>
+          </div>
+          <div className="dc-conflict-items">
+            {conflict.items.map((it) => (
+              <span className="dc-conflict-item" key={it.label}>
+                <span className="dc-conflict-item-k">{it.label}</span>
+                <span className="dc-conflict-item-v">{it.text}</span>
+              </span>
+            ))}
+          </div>
+          <p className="dc-conflict-finding">{conflict.finding}</p>
+        </div>
+      )}
+
+      <div className="dc-card-foot">
+        <button className="dc-more" onClick={() => setOpen((v) => !v)}>
+          {open ? '收起' : '判断依据 / 数据说明'}
+        </button>
+        {open && (
+          <div className="dc-narrative">
+            {verdict?.method && (
+              <p className="dc-narrative-row">
+                <span className="dc-narrative-k">怎么得出的</span>
+                <span>{verdict.method}</span>
+              </p>
+            )}
+            <p className="dc-narrative-row">
+              <span className="dc-narrative-k">主读数</span>
+              <span>{card.metricLabel} {card.metricText}（模型单因子信号，不代表整卡结论）</span>
+            </p>
+            {card.stateRaw && card.stateRaw !== card.state && (
+              <p className="dc-narrative-row">
+                <span className="dc-narrative-k">模型标签</span>
+                <span>{card.stateRaw}</span>
+              </p>
+            )}
+            <p className="dc-narrative-row">
+              <span className="dc-narrative-k">模型说明</span>
+              <span>{card.narrative || '本次没有提供该因子的说明。'}</span>
+            </p>
+          </div>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function HealthGrid({ cards }) {
+  return (
+    <section className="dc-section">
+      <div className="dc-section-head">
+        <h2 className="dc-section-title">体检报告</h2>
+        <span className="dc-section-sub">四个用户最关心的问题，每个都有明确结论和支撑证据</span>
+      </div>
+      <div className="dc-cards">
+        {cards.map((c) => (
+          <HealthCard key={c.key} card={c} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+
+/* ============ 传导链：把散点读数串成因果链 ============ */
+function ChainNode({ node }) {
+  return (
+    <span className={`dc-chain-node${node.stale ? ' is-stale' : ''}`} title={node.source ? `来源：${node.source}` : undefined}>
+      <span className="dc-chain-node-label">
+        {node.label}
+        {node.note && <em className="dc-chain-node-note">{node.note}</em>}
+      </span>
+      <span className={`dc-chain-node-val${node.value === null ? ' dc-missing' : ''}`}>{node.text}</span>
+      <span className="dc-chain-node-date">{node.date ? `截至 ${node.date}` : (node.source === '派生计算' ? '由两端收益率计算' : '未提供时间')}</span>
+    </span>
+  );
+}
+
+function ChainCard({ chain }) {
+  return (
+    <article className="dc-chain-card">
+      <div className="dc-chain-card-head">
+        <span className={`dc-role dc-role-${ROLE_TONE[chain.role] || 'accent'}`}>{chain.role}</span>
+        <h3 className="dc-chain-title">{chain.title}</h3>
+      </div>
+      <p className="dc-chain-mechanism">{chain.mechanism}</p>
+      <div className="dc-chain-flow">
+        {chain.nodes.map((n, i) => (
+          <span className="dc-chain-flow-item" key={`${chain.id}-${n.label}`}>
+            {i > 0 && <span className="dc-chain-arrow" aria-hidden="true">→</span>}
+            <ChainNode node={n} />
+          </span>
+        ))}
+      </div>
+      <div className="dc-chain-read">
+        <span className="dc-chain-read-k">怎么读</span>
+        <p>{chain.read}</p>
+      </div>
+      {chain.caveat && (
+        <div className="dc-chain-caveat">
+          <span className="dc-chain-caveat-k">口径纠正</span>
+          <p>{chain.caveat}</p>
+        </div>
+      )}
+    </article>
+  );
+}
+
+function DataCheckCard({ check }) {
+  return (
+    <article className="dc-check-card">
+      <div className="dc-check-top">
+        <h3 className="dc-check-title">{check.title}</h3>
+        {check.lens && (
+          <span className="dc-check-lens">
+            <b>{check.lens.type}</b>
+            <em>{check.lens.text}</em>
+          </span>
+        )}
+      </div>
+      <div className="dc-check-items">
+        {check.items.map((it) => (
+          <div className="dc-check-item" key={it.label}>
+            <span className="dc-check-item-label">{it.label}</span>
+            <span className={`dc-check-item-val${it.value === null ? ' dc-missing' : ''}`}>{it.text}</span>
+          </div>
+        ))}
+      </div>
+
+      {check.purposes && check.purposes.length > 0 && (
+        <div className="dc-check-row">
+          <span className="dc-check-row-k">各自的目的</span>
+          <ul className="dc-check-purposes">
+            {check.purposes.map((p) => (
+              <li key={p.label}><b>{p.label}</b><span>{p.text}</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {check.mechanism && (
+        <div className="dc-check-row">
+          <span className="dc-check-row-k">传导机制</span>
+          <p className="dc-check-row-v">{check.mechanism}</p>
+        </div>
+      )}
+      {check.spillover && (
+        <div className="dc-check-row">
+          <span className="dc-check-row-k">还有什么在同时作用</span>
+          <p className="dc-check-row-v">{check.spillover}</p>
+        </div>
+      )}
+      {check.insight && (
+        <div className="dc-check-insight">
+          <span className="dc-check-insight-k">矛盾揭示了什么</span>
+          <p>{check.insight}</p>
+        </div>
+      )}
+      <p className="dc-check-finding"><span className="dc-check-finding-k">采信判断</span>{check.finding}</p>
+    </article>
+  );
+}
+
+function Chains({ chains, checks }) {
+  if (!chains || chains.length === 0) return null;
+  return (
+    <section className="dc-section dc-chains-section">
+      <div className="dc-section-head">
+        <h2 className="dc-section-title">传导链</h2>
+        <span className="dc-section-sub">22 个读数怎么互相影响 · 结构是固定的，数值每次读取都更新</span>
+      </div>
+      <p className="dc-chains-intro">
+        单个读数只告诉你「现在多少」，链才告诉你「为什么、接下来动哪个」。
+        从下往上追原因：股价 → 风险偏好 → 跨境资金 → 利差 → 通胀 → 水龙头，最多四层。
+      </p>
+      <div className="dc-chain-list">
+        {chains.map((c) => <ChainCard chain={c} key={c.id} />)}
+      </div>
+      {checks && checks.length > 0 && (
+        <div className="dc-check-block">
+          <div className="dc-check-head">
+            <h3 className="dc-check-head-title">数据体检 · 读数为什么打架</h3>
+            <p>矛盾不是数据错误，是系统里的张力。按 TRIZ 的思路拆开看：先问这些读数的目的是否相同，再看传导是否同步，再看还有什么力量在同时作用。矛盾本身会泄露信息，最后才给采信判断。</p>
+          </div>
+          <div className="dc-check-grid">
+            {checks.map((c) => <DataCheckCard check={c} key={c.id} />)}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/* ============ 第三层：仪表舱 ============ */
+function Cockpit({ groups }) {
+  const [active, setActive] = useState(groups[0]?.key || '');
+  const current = groups.find((g) => g.key === active) || groups[0];
+
+  const onKeyDown = (e) => {
+    const idx = groups.findIndex((g) => g.key === active);
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setActive(groups[(idx + 1) % groups.length].key);
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setActive(groups[(idx - 1 + groups.length) % groups.length].key);
+    }
+  };
+
+  const hasYtd = current?.rows?.some((r) => r.ytdText !== null && r.ytdText !== undefined);
+
+  return (
+    <details className="dc-cabin" open>
+      <summary className="dc-cabin-summary">
+        <span className="dc-cabin-title">仪表舱</span>
+        <span className="dc-cabin-sub">全部指标明细 · 数值与口径对照</span>
+      </summary>
+
+      <div className="dc-tabs" role="tablist" onKeyDown={onKeyDown}>
+        {groups.map((g) => (
+          <button
+            key={g.key}
+            role="tab"
+            aria-selected={g.key === active}
+            className={`dc-tab${g.key === active ? ' is-active' : ''}`}
+            onClick={() => setActive(g.key)}
+          >
+            {g.name}
+          </button>
+        ))}
+      </div>
+
+      <div className={`dc-cabin-head${hasYtd ? ' with-ytd' : ''}`}>
+        <span>指标</span>
+        <span>当前值</span>
+        {hasYtd && <span>今年以来</span>}
+        <span>数据时间</span>
+      </div>
+
+      {current && (
+        <div className={`dc-rows${hasYtd ? ' with-ytd' : ''}`}>
+          {current.rows.map((r) => (
+            <div className="dc-row" key={r.label}>
+              <span className="dc-row-label">
+                {r.label}
+                {r.stale && <em className="dc-stale" title={r.staleText}>停更</em>}
+              </span>
+              <span className={`dc-row-value${r.text === '—' ? ' dc-missing' : ''}`}>{r.text}</span>
+              {hasYtd && (
+                <span className={`dc-row-ytd${r.ytdText === '未采集' ? ' dc-missing' : ''}`}>
+                  {r.ytdText ?? '—'}
+                </span>
+              )}
+              <span className="dc-row-note">{r.dateText || '—'}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="dc-cabin-hint">数值取自原始数据源；年初基准未采集时显示「未采集」，不填估计值。好坏口径见下方指标词典。</p>
+    </details>
+  );
+}
+
+/* ============ 指标词典 ============ */
+function Dictionary() {
+  const entries = Object.entries(FIELD_EXPLANATIONS);
+  return (
+    <details className="dc-cabin dc-cabin-plain" open>
+      <summary className="dc-cabin-summary">
+        <span className="dc-cabin-title">指标词典</span>
+        <span className="dc-cabin-sub">定义与口径 · 共 {entries.length} 条</span>
+      </summary>
+      <div className="dc-dict">
+        {entries.map(([k, v]) => (
+          <div className="dc-dict-item" key={k}>
+            <span className="dc-dict-term">{k}</span>
+            <span className="dc-dict-desc">{v}</span>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/* ============ 页面 ============ */
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem('macroview-theme');
+    if (saved === 'dark' || saved === 'light') return saved;
+  } catch (_) { /* localStorage 不可用时忽略 */ }
+  if (typeof window !== 'undefined' && window.matchMedia) {
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  }
+  return 'light';
 }
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [theme, setTheme] = useState(getInitialTheme);
 
-  const fetchAll = () => {
+  useEffect(() => {
+    try { localStorage.setItem('macroview-theme', theme); } catch (_) { /* 忽略 */ }
+  }, [theme]);
+
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
+  useEffect(() => {
+    let alive = true;
     setLoading(true);
     setError(false);
     fetchDashboard()
-      .then(d => {
-        if (!d || !d.meta) { setError(true); return; }
-        setData(d);
-        setError(false);
+      .then((d) => {
+        if (!alive) return;
+        if (!d || !d.meta) {
+          setError(true);
+        } else {
+          setData(d);
+        }
+        setLoading(false);
       })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  };
+      .catch(() => {
+        if (!alive) return;
+        setError(true);
+        setLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tick]);
 
-  useEffect(() => { fetchAll(); }, []);
+  const vm = useMemo(() => buildViewModel(data), [data]);
 
-  if (loading) {
+  if (loading && !vm.ready) {
     return (
-      <div className="loading-screen">
-        {[...Array(6)].map((_, i) => <div key={i} className="skeleton-card" />)}
+      <div className="dc-root" data-theme={theme}>
+        <div className="dc-loading">
+          <div className="dc-spinner" />
+          正在读取宏观数据…
+        </div>
       </div>
     );
   }
 
-  if (error || !data) {
+  if (!vm.ready) {
     return (
-      <div className="error-screen">
-        <p>数据加载失败，请检查网络或稍后重试</p>
-        <button className="retry-btn" onClick={fetchAll}>重新加载</button>
+      <div className="dc-root" data-theme={theme}>
+        <div className="dc-error">
+          <p>{error ? '数据加载失败，请检查网络或稍后重试。' : '本次未取到可用数据。'}</p>
+          <button className="dc-refresh" onClick={() => setTick((v) => v + 1)}>重新加载</button>
+        </div>
       </div>
     );
   }
-
-  const { overview = {}, china_core = {}, global_macro = {}, fx_liquidity = {}, assets = {}, risk_monitor = {}, meta = {} } = data;
-  const fd = overview.factor_details || {};
-
-  const riskClass = overview.bias === 'RISK_ON' ? 'risk-on' : overview.bias === 'RISK_OFF' ? 'risk-off' : 'neutral';
-  const riskText = overview.bias === 'RISK_ON' ? 'RISK ON' : overview.bias === 'RISK_OFF' ? 'RISK OFF' : 'NEUTRAL';
-
-  // 计算中美利差
-  const cn10yYield = china_core.cn_10y_yield?.value || 0;
-  const us10yYield = global_macro.us_10y_yield?.value || 0;
-  const cnUsSpread = (cn10yYield && us10yYield) ? ((cn10yYield - us10yYield) * 100).toFixed(0) : null;
 
   return (
-    <div className="dashboard">
-      {/* 顶部标题栏 */}
-      <div className="header">
-        <h1>📊 宏观量化仪表盘 · 中国视角</h1>
-        <span className="update-time">
-          📅 {meta.data_date || '--'}
-        </span>
-      </div>
-
-      {/* ========== 一、顶层概览 ========== */}
-      <div className="section-title" style={{ marginTop: 0 }}>
-        📋 一、顶层概览
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 8 }}>
-          — 仪表盘的「结论区」，告诉你现在该怎么办
-        </span>
-      </div>
-      <div className="top-level">
-        {/* 风险偏好 */}
-        <div className="risk-card">
-          <div className="label">🌍 全球风险偏好 <span style={{ fontSize: 11, opacity: 0.7 }}>（信号灯）</span></div>
-          <div className={`value ${riskClass}`}>{riskText}</div>
-          <div className="sub">置信度 {overview.confidence || '--'}%</div>
-          <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-secondary)' }}>
-            VIX {risk_monitor.vix?.value?.toFixed(2) || '--'} · MOVE {risk_monitor.move_idx?.value?.toFixed(2) || '--'}
-          </div>
-        </div>
-
-        {/* 主要驱动因素 */}
-        <div className="driver-card">
-          <div className="label">⚡ 主要驱动因素 <span style={{ fontSize: 11, opacity: 0.7 }}>（今天看什么）</span></div>
-          <div className="tags">
-            {(overview.primary_driver || []).map((d, i) => (
-              <span key={i} className="tag">{d}</span>
-            ))}
-            {(!overview.primary_driver || overview.primary_driver.length === 0) && (
-              <span className="tag">等待信号</span>
-            )}
-          </div>
-          {overview.narrative && (
-            <div style={{ marginTop: 10, fontSize: 13, color: 'var(--text-secondary)', borderTop: '1px solid #1e2a3a', paddingTop: 10, lineHeight: 1.5 }}>
-              📌 {overview.narrative}
-            </div>
-          )}
-        </div>
-
-        {/* 配置建议 */}
-        <div className="risk-card">
-          <div className="label">🎯 仓位建议 <span style={{ fontSize: 11, opacity: 0.7 }}>（怎么配）</span></div>
-          <div className="value" style={{ color: 'var(--green)' }}>{overview.suggestions?.equity || '--'}%</div>
-          <div className="sub">{overview.label || '--'}</div>
-          <div style={{ marginTop: 8, fontSize: 13, color: 'var(--text-secondary)', display: 'flex', gap: 16, flexWrap: 'wrap' }}>
-            <span>债券 <span style={{ color: 'var(--yellow)' }}>{overview.suggestions?.bond || '--'}%</span></span>
-            <span>黄金 <span style={{ color: 'var(--yellow)' }}>{overview.suggestions?.gold || '--'}%</span></span>
-            <span>现金 <span style={{ color: 'var(--text-muted)' }}>{overview.suggestions?.cash || '--'}%</span></span>
-          </div>
-        </div>
-      </div>
-
-      {/* ========== 二、中国内核 ========== */}
-      <div className="section-title">
-        🇨🇳 二、中国内核
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 8 }}>
-          — 中国经济的「体检报告」
-        </span>
-      </div>
-      <div className="grid-4">
-        <MetricCard title="官方制造业PMI" value={china_core.cn_pmi_official?.value} note=">50扩张，<50收缩" signal={fd.m1_m2_spread?.signal} />
-        <MetricCard title="M1-M2剪刀差" value={china_core.cn_m1_m2_spread?.spread?.toFixed(1)} unit="%" note="收窄=企业敢花钱" signal={fd.m1_m2_spread?.signal} />
-        <MetricCard title="CPI同比" value={china_core.cn_cpi_yy?.value} unit="%" note="<1%通缩，>3%通胀" />
-        <MetricCard title="PPI同比" value={china_core.cn_ppi_yy?.value} unit="%" note="负值=工业承压" />
-      </div>
-      <div className="grid-4">
-        <MetricCard title="LPR (1年)" value={china_core.cn_lpr_1y?.value} unit="%" note="企业贷款基准利率" />
-        <MetricCard title="社融增量" value={china_core.cn_social_financing?.value ? (china_core.cn_social_financing.value / 1e8).toFixed(0) : '--'} unit="亿" note="实体拿到多少钱" />
-        <MetricCard title="北向资金" value={china_core.north_money_3d?.value?.toFixed(0)} unit="亿" note="持续流入=外资看好" signal={fd.north_money?.signal} />
-        <MetricCard title="财新制造业PMI" value={china_core.cn_pmi_caixin?.value} note="中小企业+出口，与官方背离需警惕" />
-      </div>
-      <div className="grid-4">
-        <MetricCard title="10Y中债收益率" value={cn10yYield ? (cn10yYield * 100).toFixed(2) : '--'} unit="%" note="人民币资产定价锚" />
-      </div>
-
-      {/* ========== 三、全球宏观 ========== */}
-      <div className="section-title">
-        🌐 三、全球宏观
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 8 }}>
-          — 「外部世界」的天气预报
-        </span>
-      </div>
-      <div className="grid-4">
-        <MetricCard title="美国ISM PMI" value={global_macro.us_ism_pmi?.value} note=">50=扩张，<50=收缩" />
-        <MetricCard title="核心PCE" value={global_macro.us_core_pce_yy?.value} unit="%" note="美联储降息开关" />
-        <MetricCard title="美国CPI同比" value={global_macro.us_cpi_yy?.value} unit="%" note="公众通胀数据，超预期→股跌债涨" />
-        <MetricCard title="联邦基金利率" value={global_macro.fed_funds_rate?.value} unit="%" note="美国基准利率，高位=流动性收紧" />
-      </div>
-      <div className="grid-4">
-        <MetricCard
-          title="美联储资产负债表"
-          value={global_macro.fed_balance_sheet?.value ? (global_macro.fed_balance_sheet.value / 1e12).toFixed(1) : '--'}
-          unit="万亿"
-          note="扩表=放水，缩表=抽水"
-        />
-        <MetricCard
-          title="隔夜逆回购"
-          value={global_macro.on_rrp_balance?.value ? (global_macro.on_rrp_balance.value / 1e12).toFixed(1) : '--'}
-          unit="万亿"
-          note="市场闲钱多少，接近0=紧张"
-        />
-      </div>
-
-      {/* ========== 四、美元与流动性 ========== */}
-      <div className="section-title">
-        💵 四、美元与流动性
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 8 }}>
-          — 汇率与「水位」
-        </span>
-      </div>
-      <div className="grid-4">
-        <MetricCard title="DXY美元指数" value={fx_liquidity.dxy_idx?.value?.toFixed(2)} note=">105=强势美元" />
-        <MetricCard title="中美利差" value={cnUsSpread} unit="bp" note="收窄=外资回流，走阔=外逃" signal={fd.cn_us_spread?.signal} />
-        <MetricCard title="USD/CNH" value={fx_liquidity.usd_cnh?.value?.toFixed(4)} note=">7.30=贬值压力" />
-        <MetricCard title="USD/JPY" value={fx_liquidity.usd_jpy?.value?.toFixed(2)} note="套息交易温度" />
-      </div>
-
-      {/* ========== 五、全球核心资产 ========== */}
-      <div className="section-title">
-        📈 五、全球核心资产
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 8 }}>
-          — 各类资产的「价格」
-        </span>
-      </div>
-      <div className="grid-4">
-        <MetricCard title="标普500" value={assets.spx?.value?.toLocaleString()} note="美股大盘" />
-        <MetricCard title="沪深300" value={assets.hs300?.value?.toLocaleString()} note="A股大盘基准" />
-        <MetricCard title="恒生指数" value={assets.hsi?.value?.toLocaleString()} note="港股晴雨表" />
-        <MetricCard title="日经225" value={assets.nk225?.value?.toLocaleString()} note="对全球流动性高度敏感" />
-      </div>
-      <div className="grid-4">
-        <MetricCard title="黄金" value={assets.gold_spot?.value?.toLocaleString()} unit="$" note="避险资产" />
-        <MetricCard title="比特币" value={assets.btc_usd?.value?.toLocaleString()} unit="$" note="Risk On流动性末梢" />
-        <MetricCard title="WTI原油" value={assets.wti_oil?.value?.toFixed(2)} unit="$" note=">90=通胀压力大" />
-        <MetricCard title="10Y美债收益率" value={assets.us_10y_yield?.value} unit="%" note="全球资产定价之锚" />
-      </div>
-      <div className="grid-4">
-        <MetricCard title="2Y美债收益率" value={global_macro.us_2y_yield?.value} unit="%" note="短期利率预期" />
-        <MetricCard title="10Y中债收益率" value={cn10yYield ? (cn10yYield * 100).toFixed(2) : '--'} unit="%" note="人民币资产定价锚" />
-      </div>
-
-      {/* ========== 六、波动率与风险 ========== */}
-      <div className="section-title">
-        ⚠️ 六、波动率与风险
-        <span style={{ fontSize: 12, color: 'var(--text-muted)', fontWeight: 'normal', marginLeft: 8 }}>
-          — 市场的「警报器」
-        </span>
-      </div>
-      <div className="grid-4">
-        <MetricCard title="VIX恐慌指数" value={risk_monitor.vix?.value?.toFixed(2)} note="全球心跳，>25恐慌" signal={fd.vix?.signal} />
-        <MetricCard title="MOVE指数" value={risk_monitor.move_idx?.value?.toFixed(2)} note="债市恐慌温度" />
-        <MetricCard title="高收益债利差" value={risk_monitor.hy_spread_oas?.value?.toFixed(0)} unit="bp" note=">600bp=危机预警" signal={fd.credit_spread?.signal} />
-        <MetricCard title="A股VIX" value={risk_monitor.cn_vix?.value?.toFixed(2)} note="A股恐慌，>35可能见底" />
-      </div>
-      <div className="grid-4">
-        <MetricCard title="TED利差" value={risk_monitor.ted_spread?.value?.toFixed(2)} unit="bp" note="银行间借贷风险" />
-      </div>
-
-      {/* 底部 */}
-      <div className="footer">
-        <span>📊 数据来源：FRED · AKShare · yfinance</span>
-        <span>更新：{meta.updated_at ? new Date(meta.updated_at).toLocaleString('zh-CN') : '--'}</span>
-      </div>
+    <div className="dc-root" data-theme={theme}>
+      <TopBar
+        dataDate={vm.hero.dataDate}
+        updatedAt={vm.hero.updatedAt}
+        onRefresh={() => setTick((v) => v + 1)}
+        loading={loading}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
+      <main className="dc-main">
+        <Hero hero={vm.hero} />
+        <HealthGrid cards={vm.cards} />
+        <Chains chains={vm.chains} checks={vm.dataChecks} />
+        <Cockpit groups={vm.cockpit} />
+        <Dictionary />
+        <footer className="dc-footer">
+          数据来源 FRED / AKShare / yfinance · 仓位信号由模型计算，环境结论由多指标交叉解读 · 本页仅做信息整理，不荐股、不预测涨跌、不承诺收益
+        </footer>
+      </main>
     </div>
   );
 }

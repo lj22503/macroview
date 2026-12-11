@@ -1,21 +1,31 @@
 {
   "meta": {
-    "updated_at": "2026-12-10T23:22:22.547091",
-    "data_date": "2026-12-10",
+    "updated_at": "2026-12-11T10:20:03.186176",
+    "data_date": "2026-12-11",
     "status": "success",
-    "source_coverage": "19/22",
-    "china_fields_ok": 10,
+    "source_coverage": "21/22",
+    "china_fields_ok": 11,
     "signal_status": "ok",
     "signal_coverage": 1.0,
     "missing_factors": [],
     "data_freshness": "fresh"
   },
   "overview": {
-    "bias": "RISK_ON",
-    "raw_bias": "RISK_ON",
-    "score": 0.35,
-    "partial_score": 0.35,
+    "bias": "NEUTRAL",
+    "raw_bias": "NEUTRAL",
+    "score": 0.25,
+    "partial_score": 0.25,
     "label": "结构分化",
+    "primary_driver": [
+      "高收益债利差"
+    ],
+    "suggestions": {
+      "equity": 45,
+      "bond": 35,
+      "gold": 10,
+      "cash": 10
+    },
+    "narrative": "高收益债利差，结构分化。",
     "coverage": 1.0,
     "status": "ok",
     "missing": [],
@@ -25,18 +35,20 @@
       "cn_us_spread": {
         "value": -339.55,
         "signal": -2,
-        "weight": 0.2,
-        "contribution": -0.4,
+        "weight": 0.0,
+        "contribution": -0.0,
         "trend": null,
-        "view": "资本外逃加剧"
+        "view": "利差深度倒挂",
+        "narrative": "中国长端利率显著低于美国，倒挂幅度较大；资金实际流向需结合汇率与结售汇数据判断"
       },
       "m1_m2_spread": {
         "value": -2.7,
-        "signal": 2,
+        "signal": 0,
         "weight": 0.25,
-        "contribution": 0.5,
+        "contribution": 0.0,
         "trend": "收窄",
-        "view": "资金活化"
+        "view": "剪刀差收窄，但仍为负",
+        "narrative": "M1 增速仍低于 M2，负差较前期收窄"
       },
       "vix": {
         "value": 20.73,
@@ -44,15 +56,17 @@
         "weight": 0.15,
         "contribution": 0.0,
         "trend": "平稳",
-        "view": "波动正常区间"
+        "view": "波动正常区间",
+        "narrative": "VIX 处于历史常态区间"
       },
       "north_money": {
         "value": -17.36,
         "signal": 0,
-        "weight": 0.15,
+        "weight": 0.0,
         "contribution": 0.0,
         "trend": "观望",
-        "view": "外资观望"
+        "view": "窄幅波动",
+        "narrative": "可得口径下北向净额接近零，方向不明"
       },
       "credit_spread": {
         "value": 365.0,
@@ -60,7 +74,8 @@
         "weight": 0.25,
         "contribution": 0.25,
         "trend": "平稳",
-        "view": "信用宽松"
+        "view": "利差略窄",
+        "narrative": "高收益债风险补偿略低于常态"
       }
     },
     "inputs": {
@@ -85,8 +100,9 @@
       "source": "AKShare"
     },
     "cn_pmi_caixin": {
-      "value": null,
+      "value": 49.5,
       "name": "财新制造业PMI",
+      "period": "2025-09-01",
       "source": "AKShare"
     },
     "cn_cpi_yy": {
@@ -152,10 +168,9 @@
       "quality": "live"
     },
     "move_idx": {
-      "value": 86.0886,
-      "source": "YahooChart",
-      "date": "2026-12-10",
-      "quality": "live"
+      "value": 86.09,
+      "date": "2026-12-11",
+      "source": "fininfostation"
     },
     "us_10y_yield": {
       "value": 4.92,
@@ -182,10 +197,9 @@
       "quality": "live"
     },
     "us_ism_pmi": {
-      "value": null,
-      "source": "unavailable",
-      "date": null,
-      "quality": "fallback"
+      "value": 55.4,
+      "date": "2026年11月",
+      "source": "MacroDataHub(ISM)"
     },
     "fed_balance_sheet": {
       "value": 6743107.0,
@@ -227,12 +241,16 @@
       "value": 7258.07,
       "source": "FRED",
       "date": "2026-12-09",
-      "quality": "live"
+      "quality": "live",
+      "ytd": 5.83,
+      "ytd_start": 6858.4702,
+      "ytd_start_date": "2026-01-02",
+      "ytd_source": "index_us_stock_sina"
     },
     "btc_usd": {
-      "value": 49704.0,
+      "value": 47324.78,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live"
     }
   },
@@ -241,30 +259,46 @@
       "value": 7258.07,
       "source": "FRED",
       "date": "2026-12-09",
-      "quality": "live"
+      "quality": "live",
+      "ytd": 5.83,
+      "ytd_start": 6858.4702,
+      "ytd_start_date": "2026-01-02",
+      "ytd_source": "index_us_stock_sina"
     },
     "hs300": {
-      "value": null,
-      "source": "unavailable",
-      "date": null,
-      "quality": "fallback"
+      "value": 4016.948,
+      "source": "AKShare",
+      "date": "2026-12-10",
+      "quality": "live",
+      "ytd": -14.85,
+      "ytd_start": 4717.75,
+      "ytd_start_date": "2026-01-05",
+      "ytd_source": "stock_zh_index_daily_tx"
     },
     "hsi": {
-      "value": null,
-      "source": "unavailable",
-      "date": null,
-      "quality": "fallback"
+      "value": 22424.42969,
+      "source": "AKShare",
+      "date": "2026-12-10",
+      "quality": "live",
+      "ytd": -14.86,
+      "ytd_start": 26338.4707,
+      "ytd_start_date": "2026-01-02",
+      "ytd_source": "stock_hk_index_daily_sina"
     },
     "nk225": {
-      "value": 59814.04,
-      "source": "YahooChart",
-      "date": "2026-12-10",
-      "quality": "live"
+      "value": 57886.2109,
+      "source": "AKShare/Sina",
+      "date": "2026-12-11",
+      "quality": "fallback",
+      "ytd": 11.68,
+      "ytd_start": 51832.8,
+      "ytd_start_date": "2026-01-05",
+      "ytd_source": "AKShare/Sina"
     },
     "gold_spot": {
-      "value": 805.13,
+      "value": 807.39,
       "source": "AKShare",
-      "date": "2026-12-08",
+      "date": "2026-12-09",
       "quality": "live"
     },
     "wti_oil": {
@@ -274,9 +308,9 @@
       "quality": "live"
     },
     "usd_cnh": {
-      "value": NaN,
+      "value": 6.6788,
       "source": "AKShare",
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "quality": "live"
     },
     "usd_jpy": {
@@ -286,9 +320,9 @@
       "quality": "live"
     },
     "btc_usd": {
-      "value": 49704.0,
+      "value": 47324.78,
       "source": "FRED",
-      "date": "2026-12-09",
+      "date": "2026-12-10",
       "quality": "live"
     }
   }

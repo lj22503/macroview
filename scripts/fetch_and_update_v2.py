@@ -3,7 +3,7 @@
 拉取 FRED + yfinance + AKShare → merge → 分层存储 → 推送 GitHub
 """
 
-import base64, os, sys, json, requests, socket
+import base64, os, sys, json, math, requests, socket
 from datetime import date, datetime
 from pathlib import Path
 import warnings
@@ -24,6 +24,8 @@ sys.path.insert(0, str(SCRIPT_DIR))
 from source_adapters.fred_adapter import fetch_all_fred
 from source_adapters.akshare_adapter import fetch_all_akshare
 from source_adapters.yahoo_chart_adapter import fetch_yahoo_assets
+from source_adapters.ytd_adapter import attach_ytd
+from source_adapters.supplement_adapter import fetch_all_supplements
 import merge, storage
 
 FRED_API_KEY = os.getenv("FRED_API_KEY", "")
@@ -37,7 +39,7 @@ GITHUB_BRANCH = "main"
 # 历史缺陷：各接口一律用 df.iloc[0] 取"最新"，但 AKShare 各接口行序不一致
 # （有的升序有的降序），且列位置硬编码，导致 cn_lpr_1y 取到 5.71（旧贷款基准）、
 # cn_ppi_yy 取到 +5.0（错期/错列）等脏数据静默进信号。以下助手统一按"日期列取最大期"。
-_DATE_HINTS = ("月份", "日期", "时间")
+_DATE_HINTS = ("月份", "日期", "时间", "date", "trade_date", " reporting")
 
 
 def _parse_period(v):
@@ -75,7 +77,7 @@ def _parse_period(v):
 
 def _date_col(df):
     for c in df.columns:
-        s = str(c)
+        s = str(c).lower()
         if any(h in s for h in _DATE_HINTS):
             return c
     return None
@@ -463,7 +465,8 @@ def calculate_signals(fred_merged: dict, china_data: dict) -> dict:
 
     factor_details = {
         f.name: {"value": f.value, "signal": f.signal, "weight": f.weight,
-                 "contribution": round(f.contribution, 4), "trend": f.trend, "view": f.view}
+                 "contribution": round(f.contribution, 4), "trend": f.trend,
+                 "view": f.view, "narrative": f.narrative}
         for f in res.factor_details
     }
     return {
@@ -472,6 +475,9 @@ def calculate_signals(fred_merged: dict, china_data: dict) -> dict:
         "score": res.score if enough else None,
         "partial_score": res.score,
         "label": res.label if enough else "数据不足",
+        "primary_driver": res.primary_driver if enough else [],
+        "suggestions": res.suggestions if enough else None,
+        "narrative": res.narrative if enough else "因子覆盖率不足，本次不给出仓位结论。",
         "coverage": coverage,
         "status": "ok" if enough else ("partial" if coverage > 0 else "failed"),
         "missing": missing,
@@ -482,7 +488,19 @@ def calculate_signals(fred_merged: dict, china_data: dict) -> dict:
     }
 
 
+def _json_safe(obj):
+    """递归清洗：把 NaN/Inf 等非有限浮点转成 None，保证输出合法 JSON"""
+    if isinstance(obj, dict):
+        return {k: _json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_safe(v) for v in obj]
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    return obj
+
+
 def push_to_github(data: dict, filename: str = "all_indicators.json") -> bool:
+    data = _json_safe(data)
     if not GITHUB_TOKEN:
         storage.save_latest(data)
         return False
@@ -540,6 +558,59 @@ def main():
 
     fred_for_signals = merge.build_fred(merged)
     assets_out = merge.build_assets(merged)
+    # 股票指数补年初至今收益率（YTD）：只加展示字段，不改任何取值口径或评分
+    print("\n[YTD] 采集股票指数年初基准价...")
+    assets_out = attach_ytd(assets_out)
+    for k in ("hs300", "hsi", "nk225", "spx"):
+        a = assets_out.get(k) or {}
+        print(f"  {k}: ytd={a.get('ytd')} start={a.get('ytd_start')} ({a.get('ytd_start_date')}, {a.get('ytd_source')})")
+
+    # 补源：FRED 已撤销(IS M/MOVE)、Yahoo 403(日经)、akshare 停更 的字段。
+    # 只覆盖「拿不到有效值」的字段，不覆盖已成功的主源数据；拿不到就保持 None，绝不编数。
+    print("\n[Supplement] 补源（日经/ISM/MOVE）...")
+    supp = fetch_all_supplements()
+    # 日经225：主源(yahoo)失败时用新浪源，同时补年初基准
+    nk = supp.get("nk225") or {}
+    if nk.get("value") is not None:
+        nk_asset = assets_out.setdefault("nk225", {})
+        nk_asset["value"] = nk["value"]
+        nk_asset["date"] = nk.get("date")
+        nk_asset["source"] = nk.get("source", "AKShare/Sina")
+        if nk.get("ytd_start") is not None:
+            start = nk["ytd_start"]
+            nk_asset["ytd_start"] = start
+            nk_asset["ytd_start_date"] = nk.get("ytd_start_date")
+            nk_asset["ytd_source"] = "AKShare/Sina"
+            try:
+                nk_asset["ytd"] = round((float(nk["value"]) / float(start) - 1) * 100, 2)
+            except (TypeError, ValueError, ZeroDivisionError):
+                nk_asset["ytd"] = None
+        print(f"  nk225: {nk['value']} ({nk.get('source')}) ytd={nk_asset.get('ytd')}")
+    else:
+        print(f"  nk225: 未采集 ({nk.get('error', 'no data')})")
+    # ISM 制造业 PMI
+    ism = supp.get("us_ism_pmi") or {}
+    if ism.get("value") is not None:
+        fred_for_signals["us_ism_pmi"] = {
+            "value": ism["value"],
+            "date": ism.get("date"),
+            "source": ism.get("source", "MacroDataHub"),
+        }
+        print(f"  us_ism_pmi: {ism['value']} ({ism.get('source')}, {ism.get('date')})")
+    else:
+        print(f"  us_ism_pmi: 未采集 ({ism.get('error', 'no data')})")
+    # MOVE 债市波动率
+    mv = supp.get("move_idx") or {}
+    if mv.get("value") is not None:
+        fred_for_signals["move_idx"] = {
+            "value": mv["value"],
+            "date": mv.get("date"),
+            "source": mv.get("source", "fininfostation"),
+        }
+        print(f"  move_idx: {mv['value']} ({mv.get('source')})")
+    else:
+        print(f"  move_idx: 未采集 ({mv.get('error', 'no data')})")
+
     overview = calculate_signals(fred_for_signals, china_data)
 
     valid = sum(1 for v in merged.values() if v["value"] is not None)
@@ -577,16 +648,23 @@ def main():
     freshness = storage.assess_freshness(output["meta"]["updated_at"])
     print(f"\n  覆盖: {valid}/{total} ({freshness})")
 
+    # 兜底清洗：任何非有限浮点（NaN/Inf）转 null，避免写出非法 JSON 让前端整体解析失败
+    output = _json_safe(output)
+
     print("\n[Storage] 分层存储...")
     storage.save_latest(output, freshness=freshness)
     storage.save_archive(output)
     storage.update_meta(date.today().isoformat(), freshness, {k: v["source"] for k, v in merged.items()}, total, valid, meta_status)
     print(f"  已保存: data/all_indicators.json")
 
-    print("\n[Push] 推送 GitHub...")
-    pushed = push_to_github(output)
-    if not pushed:
-        print("  [WARN] GitHub 推送失败，数据已存本地")
+    # --no-push：本次只刷新本地数据，不推 GitHub（避免未授权的外发改动）
+    if "--no-push" in sys.argv:
+        print("\n[Push] --no-push 已指定，跳过 GitHub 推送（数据仅存本地）")
+    else:
+        print("\n[Push] 推送 GitHub...")
+        pushed = push_to_github(output)
+        if not pushed:
+            print("  [WARN] GitHub 推送失败，数据已存本地")
 
     print(f"\n[Health] status={meta_status} signal={signal_status} "
           f"signal_cov={signal_cov:.0%} sources={valid}/{total} china_ok={china_ok}")

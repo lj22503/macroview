@@ -2,10 +2,31 @@ import axios from 'axios';
 
 const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/lj22503/macroview/main/data';
 const API_BASE = import.meta.env.VITE_API_URL;
+// 同源静态数据：构建时由 frontend/public/data 提供，本地开发/离线预览都走这条，
+// 避免 GitHub raw 上的脏数据（历史遗留裸 NaN）导致首屏无数据。
+const LOCAL_DATA_URL = `${import.meta.env.BASE_URL || '/'}data/all_indicators.json`;
 
 const api = axios.create({
   timeout: 15000,
 });
+
+// 容错解析：后端历史上曾把 NaN/Infinity 直接写进 JSON（非法字面量），
+// axios 默认静默失败会把整段字符串当成数据，导致页面全站「数据不足」且无报错。
+// 这里先把裸 NaN/Infinity 归一成 null 再解析，解析彻底失败时抛出明确错误。
+const parseJsonLoose = (text) => {
+  if (text == null) throw new Error('数据为空');
+  if (typeof text === 'object') return text;
+  const cleaned = String(text)
+    .replace(/:\s*NaN\b/g, ': null')
+    .replace(/:\s*-Infinity\b/g, ': null')
+    .replace(/:\s*Infinity\b/g, ': null');
+  try {
+    return JSON.parse(cleaned);
+  } catch (e) {
+    console.error('数据文件不是合法 JSON，已中止解析：', e);
+    throw new Error('数据文件损坏（非法 JSON），请检查后端写盘');
+  }
+};
 
 // 统一全景接口（首屏使用）
 export const fetchDashboard = async () => {
@@ -17,10 +38,18 @@ export const fetchDashboard = async () => {
       console.error('Dashboard API failed:', e);
     }
   }
-  // Fallback：从 GitHub 读取静态数据
+  // Fallback 1：同源静态数据（public/data/all_indicators.json）
   try {
-    const resp = await axios.get(`${GITHUB_RAW_BASE}/all_indicators.json`);
-    return normalizeGithubData(resp.data);
+    const local = await axios.get(LOCAL_DATA_URL, { responseType: 'text', transformResponse: (d) => d });
+    return normalizeGithubData(parseJsonLoose(local.data));
+  } catch (e) {
+    console.warn('本地静态数据不可用，回退 GitHub：', e?.message || e);
+  }
+  // Fallback 2：GitHub 远程数据（按文本拉取，自行容错解析）
+  const GITHUB_URL = `${GITHUB_RAW_BASE}/all_indicators.json`;
+  try {
+    const resp = await axios.get(GITHUB_URL, { responseType: 'text', transformResponse: (d) => d });
+    return normalizeGithubData(parseJsonLoose(resp.data));
   } catch (e) {
     console.error('GitHub fetch failed:', e);
     throw e;
@@ -51,21 +80,42 @@ function normalizeGithubData(raw) {
       status: meta?.status || 'success',
     },
     overview: {
-      bias: overview?.bias || 'NEUTRAL',
-      confidence: overview?.confidence || 50,
-      score: overview?.score || 0,
-      label: overview?.label || '数据加载中',
+      // 展示层不再伪造业务结论：字段缺失时保留 null，由 UI 显式呈现「未提供」
+      bias: overview?.bias || 'INCOMPLETE',
+      confidence: overview?.confidence ?? null,
+      score: overview?.score ?? null,
+      label: overview?.label || '数据不足',
       primary_driver: overview?.primary_driver || [],
-      suggestions: overview?.suggestions || { equity: 50, bond: 30, gold: 10, cash: 10 },
-      narrative: overview?.narrative || '数据加载中',
+      suggestions: overview?.suggestions || null,
+      narrative: overview?.narrative || '',
       factor_details: factorDetails,
     },
     china_core: normalizeChinaData(china),
     global_macro: normalizeFredGlobal(fred),
-    fx_liquidity: normalizeFxLiquidity(fred, assets),
+    fx_liquidity: normalizeFxLiquidity(fred, assets, china),
     assets: normalizeAssets(assets, fred),
     risk_monitor: normalizeRiskMonitor(fred),
+    // 原始数据新鲜度索引：仅透出 date / period / stale，用于页面诚实标注「数据停更」
+    freshness: buildFreshnessIndex(raw),
   };
+}
+
+function buildFreshnessIndex(raw) {
+  const out = {};
+  ['china', 'fred', 'assets'].forEach((group) => {
+    const src = raw?.[group];
+    if (!src || typeof src !== 'object') return;
+    Object.entries(src).forEach(([key, val]) => {
+      if (!val || typeof val !== 'object') return;
+      out[`${group}.${key}`] = {
+        date: val.date || null,
+        period: val.period || null,
+        stale: val.stale === true,
+        quality: val.quality || null,
+      };
+    });
+  });
+  return out;
 }
 
 function generateFactorDetails(fred, china) {
@@ -91,6 +141,7 @@ function calculateSpread(cnYield, usYield) {
 function normalizeChinaData(china) {
   return {
     cn_pmi_official: { value: china?.cn_pmi_official?.value, source: 'AKShare' },
+    cn_pmi_nonmfg: { value: china?.cn_pmi_nonmfg?.value, source: 'AKShare' },
     cn_pmi_caixin: { value: china?.cn_pmi_caixin?.value, source: 'AKShare' },
     cn_cpi_yy: { value: china?.cn_cpi_yy?.value, source: 'AKShare' },
     cn_ppi_yy: { value: china?.cn_ppi_yy?.value, source: 'AKShare' },
@@ -105,7 +156,7 @@ function normalizeChinaData(china) {
 
 function normalizeFredGlobal(fred) {
   return {
-    us_ism_pmi: { value: fred?.us_ism_pmi?.value, source: 'FRED' },
+    us_ism_pmi: { value: fred?.us_ism_pmi?.value, source: fred?.us_ism_pmi?.source || 'FRED' },
     us_core_pce_yy: { value: fred?.us_core_pce_yy?.value, source: 'FRED' },
     us_cpi_yy: { value: fred?.us_cpi_yy?.value, source: 'FRED' },
     fed_balance_sheet: { value: fred?.fed_balance_sheet?.value, source: 'FRED' },
@@ -116,10 +167,11 @@ function normalizeFredGlobal(fred) {
   };
 }
 
-function normalizeFxLiquidity(fred, assets) {
-  const cn10y = assets?.cn_10y_yield?.value || fred?.cn_10y_yield;
+function normalizeFxLiquidity(fred, assets, china) {
+  // cn_10y_yield 在数据里挂在 china 组，assets/fred 均无该字段，按组兜底
+  const cn10y = china?.cn_10y_yield?.value ?? assets?.cn_10y_yield?.value ?? fred?.cn_10y_yield;
   const us10y = fred?.us_10y_yield?.value;
-  const spread = cn10y && us10y ? (cn10y - us10y) * 100 : null;
+  const spread = cn10y != null && us10y != null ? (cn10y - us10y) * 100 : null;
 
   return {
     dxy_idx: { value: fred?.dxy_idx?.value, source: 'FRED' },
@@ -134,7 +186,7 @@ function normalizeAssets(assets, fred) {
     spx: { value: fred?.spx?.value || assets?.spx?.value, source: 'FRED/yfinance' },
     hs300: { value: assets?.hs300?.value, source: 'yfinance' },
     hsi: { value: assets?.hsi?.value, source: 'yfinance' },
-    nk225: { value: assets?.nk225?.value, source: 'yfinance' },
+    nk225: { value: assets?.nk225?.value, source: assets?.nk225?.source || 'yfinance' },
     gold_spot: { value: assets?.gold_spot?.value || assets?.gold?.value, source: 'yfinance' },
     wti_oil: { value: assets?.wti_oil?.value || assets?.crude?.value, source: 'yfinance' },
     btc_usd: { value: fred?.btc_usd?.value, source: 'FRED' },
@@ -145,7 +197,7 @@ function normalizeAssets(assets, fred) {
 function normalizeRiskMonitor(fred) {
   return {
     vix: { value: fred?.vix?.value, source: 'FRED' },
-    move_idx: { value: fred?.move_idx?.value, source: 'FRED' },
+    move_idx: { value: fred?.move_idx?.value, source: fred?.move_idx?.source || 'FRED' },
     hy_spread_oas: { value: fred?.hy_spread_oas?.value, source: 'FRED' },
     ted_spread: { value: fred?.ted_spread?.value, source: 'FRED' },
     cn_vix: { value: fred?.cn_vix?.value, source: 'FRED' },

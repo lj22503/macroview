@@ -2,11 +2,23 @@
 AKShare 适配器 — 在岸中国数据（本地专用，CI 不可用）
 """
 
+import math
 import warnings
 warnings.filterwarnings('ignore')
 
 from datetime import date
 from . import SourceAdapter, SourceResult
+
+
+def _finite_or_none(val):
+    """把可能为 NaN/Inf/空串/None 的标量转成有限 float 或 None（防止 NaN 写进 JSON）"""
+    if val is None:
+        return None
+    try:
+        v = float(val)
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
 
 
 def _try_get(df, index=0, col=None):
@@ -19,7 +31,7 @@ def _try_get(df, index=0, col=None):
             val = df.iloc[index]
         if hasattr(val, 'iloc'):
             val = val.iloc[0]
-        return float(val) if val is not None else None
+        return _finite_or_none(val)
     except:
         return None
 
@@ -68,9 +80,14 @@ class AkshareAdapter(SourceAdapter):
             if row.empty:
                 return SourceResult(value=None, source="AKShare", date=None, quality="fallback", error="USD/CNY not found")
             # Use mid price
-            bid = float(row.iloc[0]['买报价'])
-            ask = float(row.iloc[0]['卖报价'])
+            bid = _finite_or_none(row.iloc[0]['买报价'])
+            ask = _finite_or_none(row.iloc[0]['卖报价'])
+            if bid is None or ask is None or bid <= 0 or ask <= 0:
+                return SourceResult(value=None, source="AKShare", date=None, quality="fallback",
+                                    error=f"报价为空或非有限值 bid={bid} ask={ask}")
             mid = round((bid + ask) / 2, 4)
+            if not math.isfinite(mid):
+                return SourceResult(value=None, source="AKShare", date=None, quality="fallback", error="mid 非有限值")
             return SourceResult(value=mid, source="AKShare", date=str(date.today()), quality="live")
         except Exception as e:
             return SourceResult(value=None, source="AKShare", date=None, quality="fallback", error=str(e))
