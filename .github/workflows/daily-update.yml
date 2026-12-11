@@ -42,6 +42,7 @@ jobs:
           file_pattern: |
             data/all_indicators.json
             data/meta.json
+            frontend/public/data/all_indicators.json
           skip_dirty_check: false
 
       - name: Verify data health

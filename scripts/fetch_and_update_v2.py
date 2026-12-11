@@ -26,7 +26,7 @@ from source_adapters.akshare_adapter import fetch_all_akshare
 from source_adapters.yahoo_chart_adapter import fetch_yahoo_assets
 from source_adapters.ytd_adapter import attach_ytd
 from source_adapters.supplement_adapter import fetch_all_supplements
-import merge, storage
+import merge, storage, change_report
 
 FRED_API_KEY = os.getenv("FRED_API_KEY", "")
 GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
@@ -613,8 +613,33 @@ def main():
 
     overview = calculate_signals(fred_for_signals, china_data)
 
-    valid = sum(1 for v in merged.values() if v["value"] is not None)
+    def _has_value(v):
+        if not isinstance(v, dict):
+            return False
+        x = v.get("value")
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(float(x))
+
+    # 覆盖与来源按「补源之后」的最终结果统计，不再把 MOVE/ISM 这类补源字段
+    # 当成 unavailable，也不让 meta 长期停在过时的 15/22。
+    valid = sum(1 for v in merged.values() if _has_value(v))
+    filled = set()
+    for source_map in (fred_for_signals, assets_out):
+        for k, v in source_map.items():
+            if k in filled or not _has_value(v):
+                continue
+            if not _has_value(merged.get(k)):
+                valid += 1
+                filled.add(k)
     total = len(merged)
+
+    source_status = {k: v.get("source") for k, v in merged.items()}
+    for source_map in (fred_for_signals, assets_out):
+        for k, v in source_map.items():
+            if _has_value(v) and source_status.get(k) in (None, '', 'unavailable'):
+                source_status[k] = v.get("source")
+
+    today = date.today().isoformat()
+    previous_date, previous = change_report.load_previous(DATA_DIR, today)
 
     # 历史缺陷：meta.status 曾硬编码 "success"，无论缺多少数据源都报成功，
     # 结果是工作流常年绿灯、前端看到的是静默退化的 NEUTRAL。现按真实覆盖情况定级。
@@ -644,9 +669,11 @@ def main():
         "fred": fred_for_signals,
         "assets": assets_out,
     }
+    output["changes"] = change_report.build_change_report(output, previous, previous_date, today)
 
     freshness = storage.assess_freshness(output["meta"]["updated_at"])
     print(f"\n  覆盖: {valid}/{total} ({freshness})")
+    print(f"  变化: {output['changes']['count']} 项，对比 {previous_date or '无快照'}")
 
     # 兜底清洗：任何非有限浮点（NaN/Inf）转 null，避免写出非法 JSON 让前端整体解析失败
     output = _json_safe(output)
@@ -654,8 +681,15 @@ def main():
     print("\n[Storage] 分层存储...")
     storage.save_latest(output, freshness=freshness)
     storage.save_archive(output)
-    storage.update_meta(date.today().isoformat(), freshness, {k: v["source"] for k, v in merged.items()}, total, valid, meta_status)
+    storage.update_meta(today, freshness, source_status, total, valid, meta_status)
     print(f"  已保存: data/all_indicators.json")
+
+    # 线上页面优先读同源静态文件；自动更新必须同步这份，否则仓库数据变了页面不动。
+    public_file = SCRIPT_DIR.parent / "frontend" / "public" / "data" / "all_indicators.json"
+    public_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(public_file, "w", encoding="utf-8") as f:
+        json.dump(output, f, ensure_ascii=False, indent=2)
+    print(f"  已同步: frontend/public/data/all_indicators.json")
 
     # --no-push：本次只刷新本地数据，不推 GitHub（避免未授权的外发改动）
     if "--no-push" in sys.argv:

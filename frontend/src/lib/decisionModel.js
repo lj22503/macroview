@@ -477,14 +477,42 @@ export function buildHero(data, verdicts = {}) {
         .slice(0, 3)
         .map(([k]) => ({ key: k, name: FACTOR_LABEL[k] || k }));
 
-  // 首屏说明用四张卡的综合结论汇总，不让用户先看到一句看不懂的模型标签
+  // 首屏只回答用户的问题，不先摆模型标签。四问结论汇总成一句判断。
   const tags = ['china', 'external', 'flow', 'risk'].map((k) => verdicts[k]?.tag).filter(Boolean);
-  let focus = tags.length === 4 ? `四问速览：${tags.join('；')}。` : (ov.narrative || '');
+  let focus = tags.length === 4 ? `${tags.join('；')}。` : (ov.narrative || '');
   if (!focus) {
-    if (drivers.length) focus = `主要驱动：${drivers.map((d) => d.name).join('、')}`;
-    else if (bias === 'INCOMPLETE') focus = '本次数据尚未就绪，暂未给出仓位结论。';
+    if (bias === 'INCOMPLETE') focus = '本次数据尚未就绪，暂未给出环境判断。';
     else focus = ov.label || '';
   }
+
+  // 变化提示：只读采集脚本写进数据文件的 changes，不伪造、不读浏览器够不到的归档目录
+  const rawChanges = Array.isArray(data?.changes?.top) ? data.changes.top : [];
+  const fmtChange = (c) => {
+    if (!c || !Number.isFinite(Number(c.prev)) || !Number.isFinite(Number(c.current))) return '';
+    const prev = Number(c.prev);
+    const current = Number(c.current);
+    const delta = Number(c.delta || current - prev);
+    const digits = Math.abs(current) >= 100 ? 2 : (Math.abs(current) >= 10 ? 1 : 2);
+    const sign = delta > 0 ? '+' : '';
+    const suffix = c.unit || '';
+    const arrow = `${t(prev, digits, suffix)} → ${t(current, digits, suffix)}`;
+    return `${c.label} ${arrow}（${sign}${t(delta, digits, suffix)}${c.flag ? `，${c.flag}` : ''}）`;
+  };
+  const changeItems = rawChanges.map(fmtChange).filter(Boolean);
+  const change = {
+    date: data?.changes?.previous_date || null,
+    items: changeItems.slice(0, 2),
+  };
+
+  // 最该注意的一处：取四问里第一处读数打架，沿用已有结论，不另造因果
+  const conflictVerdict = ['china', 'external', 'flow', 'risk']
+    .map((k) => verdicts[k])
+    .find((v) => v?.conflict);
+  const alert = conflictVerdict?.conflict
+    ? { title: conflictVerdict.conflict.title, finding: conflictVerdict.conflict.finding }
+    : null;
+
+  const staleCount = buildFreshnessIndex(data).staleCount;
 
   return {
     bias,
@@ -497,6 +525,9 @@ export function buildHero(data, verdicts = {}) {
     coverage: meta.source_coverage || null,
     dataDate: meta.data_date || '',
     updatedAt: meta.updated_at || '',
+    staleCount,
+    change,
+    alert,
     alloc,
     drivers,
   };

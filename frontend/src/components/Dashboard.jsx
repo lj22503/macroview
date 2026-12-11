@@ -86,74 +86,50 @@ function TopBar({ dataDate, updatedAt, onRefresh, loading, theme, onToggleTheme 
 /* ============ 第一层：仪表盘 ============ */
 function Hero({ hero }) {
   if (!hero) return null;
-  const hasAlloc = Array.isArray(hero.alloc) && hero.alloc.length > 0;
+  const allocText = Array.isArray(hero.alloc) && hero.alloc.length > 0
+    ? hero.alloc.map((a) => `${a.name} ${a.pct}%`).join(' / ')
+    : '本次未给出仓位参考（数据覆盖不足）';
+  const changeTexts = Array.isArray(hero.change?.items) ? hero.change.items : [];
 
   return (
     <section className="dc-hero">
-      <div className="dc-hero-main">
-        <div className="dc-hero-status">
-          <span className={`dc-dot dc-dot-${hero.biasTone}`} />
-          <h1 className="dc-hero-title">{hero.biasText}</h1>
-          <span className="dc-hero-label">{hero.label}</span>
-        </div>
-
-        <div className="dc-lede-wrap">
-          <span className="dc-lede-tag">数据说明</span>
-          <p className="dc-lede">{hero.focus || '本次没有生成整体说明。'}</p>
-        </div>
-
-        {hasAlloc ? (
-          <div className="dc-alloc">
-            <div className="dc-alloc-bar">
-              {hero.alloc.map((a) => (
-                <div
-                  key={a.key}
-                  className={`dc-alloc-seg ${ALLOC_CLASS[a.key] || ''}`}
-                  style={{ width: `${a.pct}%` }}
-                  title={`${a.name} ${a.pct}%`}
-                >
-                  <span>{a.pct >= 12 ? a.pct : ''}</span>
-                </div>
-              ))}
-            </div>
-            <div className="dc-alloc-legend">
-              {hero.alloc.map((a) => (
-                <span key={a.key} className="dc-alloc-item">
-                  <i className={`dc-alloc-swatch ${ALLOC_CLASS[a.key] || ''}`} />
-                  {a.name} {a.pct}%
-                </span>
-              ))}
-            </div>
-          </div>
-        ) : (
-          <div className="dc-alloc-empty">本次未给出仓位建议（数据覆盖不足）</div>
-        )}
+      <div className="dc-hero-topline">
+        <span>数据截至 {hero.dataDate || '—'}</span>
+        <span>覆盖 {hero.coverage || '—'}</span>
+        <span>{hero.staleCount || 0} 项标注停更</span>
+        <span className="dc-hero-boundary">不荐股 · 不预测涨跌 · 不承诺收益</span>
       </div>
 
-      <aside className="dc-hero-side">
-        <div className="dc-kv">
-          <span className="dc-kv-k">风险评分</span>
-          <span className="dc-kv-v">{hero.score === null || hero.score === undefined ? '—' : hero.score}</span>
+      <div className="dc-hero-head">
+        <div className="dc-hero-kicker">
+          <span className={`dc-dot dc-dot-${hero.biasTone}`} />
+          当前判断
         </div>
-        <div className="dc-kv">
-          <span className="dc-kv-k">信号置信度</span>
-          <span className="dc-kv-v">{hero.confidence === null || hero.confidence === undefined ? '—' : `${hero.confidence}%`}</span>
-        </div>
-        <div className="dc-kv">
-          <span className="dc-kv-k">数据覆盖</span>
-          <span className="dc-kv-v">{hero.coverage || '—'}</span>
-        </div>
-        {hero.drivers.length > 0 && (
-          <div className="dc-drivers">
-            <span className="dc-kv-k">主要驱动</span>
-            <div className="dc-driver-tags">
-              {hero.drivers.map((d) => (
-                <span key={d.key} className="dc-tag">{d.name}</span>
-              ))}
-            </div>
-          </div>
-        )}
-      </aside>
+        <h1 className="dc-hero-title">{hero.focus || '本次没有生成整体说明。'}</h1>
+        <p className="dc-hero-sub">当前状态：{hero.label || '—'} · {hero.biasText}</p>
+      </div>
+
+      <div className="dc-hero-grid">
+        <article className="dc-hero-cell">
+          <span className="dc-hero-cell-k">最该注意</span>
+          <p className="dc-hero-cell-title">{hero.alert?.title || '本次没有发现明显读数打架'}</p>
+          <p className="dc-hero-cell-v">{hero.alert?.finding || '四组读数方向一致，按证据往下读即可。'}</p>
+        </article>
+        <article className="dc-hero-cell">
+          <span className="dc-hero-cell-k">较上次{hero.change?.date ? `（${hero.change.date}）` : ''}</span>
+          {changeTexts.length
+            ? changeTexts.map((line, i) => <p className="dc-hero-cell-v" key={i}>{line}</p>)
+            : <p className="dc-hero-cell-v">本次尚无对比快照，下一次更新后显示。</p>}
+        </article>
+        <article className="dc-hero-cell">
+          <span className="dc-hero-cell-k">怎么读这份报告</span>
+          <p className="dc-hero-cell-v">体检报告看四个问题的结论；传导链看指标如何互相影响；仪表舱看原始数值与时间。</p>
+        </article>
+      </div>
+
+      <div className="dc-hero-foot">
+        规则输出仓位 {allocText} · 风险评分 {hero.score ?? '—'} · 内部一致性 {hero.confidence == null ? '—' : `${hero.confidence}%`}。仅为环境映射，不是投资建议。
+      </div>
     </section>
   );
 }

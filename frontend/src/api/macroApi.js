@@ -95,6 +95,8 @@ function normalizeGithubData(raw) {
     fx_liquidity: normalizeFxLiquidity(fred, assets, china),
     assets: normalizeAssets(assets, fred),
     risk_monitor: normalizeRiskMonitor(fred),
+    // 采集脚本生成的「较上次变化」：浏览器只读这份随数据同步的快照，不读 archives 目录
+    changes: raw?.changes || null,
     // 原始数据新鲜度索引：仅透出 date / period / stale，用于页面诚实标注「数据停更」
     freshness: buildFreshnessIndex(raw),
   };
