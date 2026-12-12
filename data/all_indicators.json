@@ -1,7 +1,7 @@
 {
   "meta": {
-    "updated_at": "2026-12-11T23:51:46.702608",
-    "data_date": "2026-12-11",
+    "updated_at": "2026-12-12T14:59:53.116902",
+    "data_date": "2026-12-12",
     "status": "success",
     "source_coverage": "20/22",
     "china_fields_ok": 10,
@@ -167,8 +167,8 @@
       "quality": "live"
     },
     "move_idx": {
-      "value": 88.5,
-      "date": "2026-12-11",
+      "value": 87.59,
+      "date": "2026-12-12",
       "source": "fininfostation"
     },
     "us_10y_yield": {
@@ -237,9 +237,9 @@
       "quality": "live"
     },
     "spx": {
-      "value": 7046.57,
+      "value": 7066.17,
       "source": "FRED",
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "quality": "live",
       "ytd": null,
       "ytd_start": null,
@@ -247,17 +247,17 @@
       "ytd_source": null
     },
     "btc_usd": {
-      "value": 47324.78,
+      "value": 47242.56,
       "source": "FRED",
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "quality": "live"
     }
   },
   "assets": {
     "spx": {
-      "value": 7046.57,
+      "value": 7066.17,
       "source": "FRED",
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "quality": "live",
       "ytd": null,
       "ytd_start": null,
@@ -319,15 +319,15 @@
       "quality": "live"
     },
     "btc_usd": {
-      "value": 47324.78,
+      "value": 47242.56,
       "source": "FRED",
-      "date": "2026-12-10",
+      "date": "2026-12-11",
       "quality": "live"
     }
   },
   "changes": {
-    "generated_at": "2026-12-11T23:51:46",
-    "current_date": "2026-12-11",
+    "generated_at": "2026-12-12T14:59:53",
+    "current_date": "2026-12-12",
     "previous_date": null,
     "top": [],
     "count": 0
