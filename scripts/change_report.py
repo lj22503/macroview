@@ -73,21 +73,43 @@ def _flag(key, prev, current):
 
 
 def load_previous(data_dir, today):
-    """取今天之前最近的一份快照；归档不存在时返回 (None, None)。"""
+    """取今天之前最近的一期数据作为「较上次」的对比基准。
+
+    两层来源：
+      1) archives 目录——本地开发会留历史快照，优先用其中 < today 的最近一份；
+      2) data/all_indicators.json——归档不可用时（Actions checkout 不会下载被
+         gitignore 的 archives），回退读仓库里保留的这一份。该文件每次运行会
+         被覆盖成最新一期，所以 checkout 时它天然就是「上一期」快照。
+
+    这样仓库只保留一期数据、不堆积历史，页面仍能对比相邻两期。
+    同日重复运行时 data_date == today，不当作上期，避免「自己比自己」。
+    """
     archive_dir = Path(data_dir) / "archives"
-    if not archive_dir.exists():
-        return None, None
-    files = sorted(
-        (p for p in archive_dir.glob("*.json") if p.stem < today and len(p.stem) == 10),
-        key=lambda p: p.stem,
-    )
-    if not files:
-        return None, None
-    try:
-        with open(files[-1], encoding="utf-8") as f:
-            return files[-1].stem, json.load(f)
-    except (OSError, ValueError):
-        return None, None
+    if archive_dir.exists():
+        files = sorted(
+            (p for p in archive_dir.glob("*.json") if p.stem < today and len(p.stem) == 10),
+            key=lambda p: p.stem,
+        )
+        if files:
+            try:
+                with open(files[-1], encoding="utf-8") as f:
+                    return files[-1].stem, json.load(f)
+            except (OSError, ValueError):
+                pass
+
+    # 回退：仓库里保留的最近一期数据文件
+    latest_file = Path(data_dir) / "all_indicators.json"
+    if latest_file.exists():
+        try:
+            with open(latest_file, encoding="utf-8") as f:
+                snapshot = json.load(f)
+            meta = snapshot.get("meta", {}) if isinstance(snapshot, dict) else {}
+            pdate = meta.get("data_date") or (meta.get("updated_at") or "")[:10]
+            if pdate and len(pdate) == 10 and pdate < today:
+                return pdate, snapshot
+        except (OSError, ValueError):
+            pass
+    return None, None
 
 
 def build_change_report(latest, previous, previous_date, current_date, top_n=6):
