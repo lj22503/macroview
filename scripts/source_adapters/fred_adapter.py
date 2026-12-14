@@ -8,10 +8,27 @@ import requests
 from . import SourceAdapter, SourceResult
 
 
+# 需要 FRED 服务端直接算「同比 %」的序列（units=pc1）。
+# 教训（2026-12-14）：PCEPILFE / CPIAUCSL 是指数水平值（131.3 / 337.2），
+# 原先乘 0.01 当成同比，导致 us_core_pce_yy=1.31、us_cpi_yy=3.37 全错。
+FRED_UNITS = {
+    "PCEPILFE": "pc1",
+    "CPIAUCSL": "pc1",
+    "CPILFESL": "pc1",
+    "PCEPI": "pc1",
+    "CPITRNSL": "pc1",
+}
+
+# 只对「原始单位需要换算」的序列保留倍率
 FRED_MULTIPLIERS = {
-    "PCEPILFE": 0.01,
-    "CPIAUCSL": 0.01,
     "BAMLH0A0HYM2": 100,
+}
+
+# 同比类指标合理值域（%）。超出即视为口径错误，宁可置空也不出数。
+FRED_PLAUSIBLE = {
+    "us_core_pce_yy": (-8.0, 15.0),
+    "us_cpi_yy": (-8.0, 25.0),
+    "us_core_cpi_yy": (-8.0, 25.0),
 }
 
 FRED_SERIES = {
@@ -22,6 +39,7 @@ FRED_SERIES = {
     "us_2y_yield": "DGS2",
     "us_core_pce_yy": "PCEPILFE",
     "us_cpi_yy": "CPIAUCSL",
+    "us_core_cpi_yy": "CPILFESL",
     "us_ism_pmi": "NAPMPMI",
     "fed_balance_sheet": "WALCL",
     "on_rrp_balance": "RRPONTSYD",
@@ -52,6 +70,9 @@ def fetch_fred_series(series_id: str, api_key: str = "") -> SourceResult:
         "sort_order": "desc",
         "limit": 1,
     }
+    if series_id in FRED_UNITS:
+        # 让 FRED 服务端直接返回同比（percent change from year ago）
+        params["units"] = FRED_UNITS[series_id]
 
     last_err = None
     data = None
@@ -97,7 +118,25 @@ class FredAdapter(SourceAdapter):
         return fetch_fred_series(symbol, os.getenv("FRED_API_KEY", ""))
 
     def fetch_all(self) -> dict[str, SourceResult]:
-        return super().fetch_all(FRED_SERIES)
+        out = super().fetch_all(FRED_SERIES)
+        return check_plausible(out)
+
+
+def check_plausible(results: dict[str, SourceResult]) -> dict[str, SourceResult]:
+    """同比类字段值域校验：拦下「指数水平值被当同比」这类口径错误"""
+    for field, (lo, hi) in FRED_PLAUSIBLE.items():
+        node = results.get(field)
+        if node is None or node.value is None:
+            continue
+        if not (lo <= node.value <= hi):
+            results[field] = SourceResult(
+                value=None,
+                source="FRED",
+                date=node.date,
+                quality="fallback",
+                error=f"值域异常: {node.value} 不在 [{lo},{hi}]，疑似口径错误(水平值当作同比)，已置空",
+            )
+    return results
 
 
 def fetch_all_fred() -> dict[str, SourceResult]:

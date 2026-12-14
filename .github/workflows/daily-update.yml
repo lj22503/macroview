@@ -2,8 +2,7 @@ name: Daily Macro Data Update
 
 on:
   schedule:
-    - cron: '30 0 * * *'   # 北京时间 08:30 = UTC 00:30
-    - cron: '30 6 * * *'   # 北京时间 14:30 = UTC 06:30
+    - cron: '0 10 * * *'   # 北京时间 18:00 = UTC 10:00（每天一次）
   workflow_dispatch:
 
 jobs:
@@ -28,21 +27,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      # --no-push：脚本只落盘三个数据文件，push 统一交给下方 git-auto-commit，
+      # 避免脚本 API push 与 action commit 双写同一分支产生冲突/丢提交。
       - name: Run data fetch
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: |
           cd scripts
-          python fetch_and_update_v2.py
+          python fetch_and_update_v2.py --no-push
 
       # 先提交再校验：数据再残缺也比空着好，落盘之后让工作流变红提示人介入。
+      # 关键：git-auto-commit-action@v5 内部用 `read -r -a` 读 file_pattern，
+      # 只取第一行。多行写法会让 public/data 永远不被 stage，线上页面因此停在旧数据。
+      # 必须写成单行、空格分隔。
       - uses: stefanzweifel/git-auto-commit-action@v5
         with:
           commit_message: "chore: auto-update macro data {{ date }}"
-          file_pattern: |
-            data/all_indicators.json
-            data/meta.json
-            frontend/public/data/all_indicators.json
+          file_pattern: data/all_indicators.json data/meta.json frontend/public/data/all_indicators.json
           skip_dirty_check: false
 
       - name: Verify data health
