@@ -540,6 +540,11 @@ export function buildHero(data, verdicts = {}) {
  *   2. 按固定规则得出环境判断，数值每次刷新都跟着变；
  *   3. 读数打架时明确写出采信谁、为什么，而不是让读者自己猜。
  * 本层不改后端 score / bias / 仓位建议。
+ *
+ * 判定阈值来源：investment-skills/frameworks/macro-view/references/judgment-rules.md
+ * 该文件是网站四问/传导链与本 skill 报告共用的唯一判定契约。
+ * 改 verdict 里的任何阈值（如 VIX 20、PMI 50、利差 -200bp）前，先在契约里改，
+ * 再同步本文件、chains.js、change_report.py，避免网站与周报 PDF 结论打架。
  */
 function n(data, path) {
   const v = pick(data, path);
@@ -765,7 +770,7 @@ function verdictRisk(d) {
   const tedDate = pick(d, ['freshness', 'fred.ted_spread', 'date']);
 
   const live = [vix, move, oas].filter((v) => v !== null);
-  const hotCount = [vix !== null && vix >= 25, move !== null && move >= 100, oas !== null && oas >= 500].filter(Boolean).length;
+  const hotCount = [vix !== null && vix >= 20, move !== null && move >= 100, oas !== null && oas >= 500].filter(Boolean).length;
 
   let headline;
   let tag = '市场状态待观察';
@@ -790,7 +795,7 @@ function verdictRisk(d) {
   }
 
   const evidence = [
-    vix !== null && { label: 'VIX 股指波动', text: t(vix, 2), note: vix >= 25 ? '偏恐慌' : '未到恐慌线' },
+    vix !== null && { label: 'VIX 股指波动', text: t(vix, 2), note: vix >= 20 ? '偏恐慌' : '未到恐慌线' },
     move !== null && { label: 'MOVE 债市波动', text: t(move, 2), note: move >= 100 ? '债市异常' : '常态' },
     oas !== null && { label: '高收益债 OAS', text: t(oas, 0, 'bp'), note: oas >= 500 ? '信用承压' : '常态' },
     ted !== null && {
