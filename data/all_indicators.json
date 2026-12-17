@@ -1,7 +1,7 @@
 {
   "meta": {
-    "updated_at": "2026-12-16T19:46:06.115403",
-    "data_date": "2026-12-16",
+    "updated_at": "2026-12-17T16:14:38.859069",
+    "data_date": "2026-12-17",
     "status": "success",
     "source_coverage": "20/22",
     "china_fields_ok": 10,
@@ -33,7 +33,7 @@
     "cn_us_spread_trend_source": "missing",
     "factor_details": {
       "cn_us_spread": {
-        "value": -335.82,
+        "value": -334.92,
         "signal": -2,
         "weight": 0.0,
         "contribution": -0.0,
@@ -51,7 +51,7 @@
         "narrative": "M1 增速低于 M2，负差未明显收窄"
       },
       "vix": {
-        "value": 25.4,
+        "value": 23.77,
         "signal": -1,
         "weight": 0.15,
         "contribution": -0.15,
@@ -69,7 +69,7 @@
         "narrative": "可得口径下北向净额接近零，方向不明"
       },
       "credit_spread": {
-        "value": 391.0,
+        "value": 389.0,
         "signal": 1,
         "weight": 0.25,
         "contribution": 0.25,
@@ -79,11 +79,11 @@
       }
     },
     "inputs": {
-      "cn_us_spread": -335.82,
+      "cn_us_spread": -334.92,
       "m1_m2_spread": -2.9,
-      "vix": 25.4,
+      "vix": 23.77,
       "north_money": -17.36,
-      "credit_spread": 391.0
+      "credit_spread": 389.0
     }
   },
   "china": {
@@ -134,9 +134,9 @@
       "source": "AKShare"
     },
     "cn_10y_yield": {
-      "value": 1.5018,
+      "value": 1.4908,
       "name": "10Y中债收益率",
-      "period": "2026-12-16",
+      "period": "2026-12-17",
       "source": "AKShare"
     },
     "north_money_3d": {
@@ -161,26 +161,26 @@
   },
   "fred": {
     "vix": {
-      "value": 25.4,
+      "value": 23.77,
+      "source": "FRED",
+      "date": "2026-12-16",
+      "quality": "live"
+    },
+    "move_idx": {
+      "value": 86.56,
+      "date": "2026-12-17",
+      "source": "fininfostation"
+    },
+    "us_10y_yield": {
+      "value": 4.84,
       "source": "FRED",
       "date": "2026-12-15",
       "quality": "live"
     },
-    "move_idx": {
-      "value": 92.6,
-      "date": "2026-12-16",
-      "source": "fininfostation"
-    },
-    "us_10y_yield": {
-      "value": 4.86,
-      "source": "FRED",
-      "date": "2026-12-14",
-      "quality": "live"
-    },
     "us_2y_yield": {
-      "value": 4.72,
+      "value": 4.67,
       "source": "FRED",
-      "date": "2026-12-14",
+      "date": "2026-12-15",
       "quality": "live"
     },
     "us_core_pce_yy": {
@@ -225,9 +225,9 @@
       "quality": "live"
     },
     "hy_spread_oas": {
-      "value": 391.0,
+      "value": 389.0,
       "source": "FRED",
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "quality": "live"
     },
     "ted_spread": {
@@ -237,9 +237,9 @@
       "quality": "live"
     },
     "spx": {
-      "value": 6893.46,
+      "value": 6974.08,
       "source": "FRED",
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "quality": "live",
       "ytd": null,
       "ytd_start": null,
@@ -247,17 +247,17 @@
       "ytd_source": null
     },
     "btc_usd": {
-      "value": 44470.97,
+      "value": 44591.69,
       "source": "FRED",
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "quality": "live"
     }
   },
   "assets": {
     "spx": {
-      "value": 6893.46,
+      "value": 6974.08,
       "source": "FRED",
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "quality": "live",
       "ytd": null,
       "ytd_start": null,
@@ -285,31 +285,31 @@
       "ytd_source": null
     },
     "nk225": {
-      "value": 58033.11,
+      "value": 0.0,
       "source": "AKShare/Sina",
-      "date": "2026-12-16",
+      "date": "2026-12-17",
       "quality": "live",
-      "ytd": 11.96,
+      "ytd": -100.0,
       "ytd_start": 51832.8,
       "ytd_start_date": "2026-01-05",
       "ytd_source": "AKShare/Sina"
     },
     "gold_spot": {
-      "value": 791.46,
+      "value": 793.46,
       "source": "AKShare",
-      "date": "2026-12-14",
+      "date": "2026-12-15",
       "quality": "live"
     },
     "wti_oil": {
-      "value": 84.21,
+      "value": 77.73,
       "source": "FRED",
-      "date": "2026-12-08",
+      "date": "2026-12-15",
       "quality": "live"
     },
     "usd_cnh": {
-      "value": 6.7122,
+      "value": 6.7067,
       "source": "AKShare",
-      "date": "2026-12-16",
+      "date": "2026-12-17",
       "quality": "live"
     },
     "usd_jpy": {
@@ -319,17 +319,84 @@
       "quality": "live"
     },
     "btc_usd": {
-      "value": 44470.97,
+      "value": 44591.69,
       "source": "FRED",
-      "date": "2026-12-15",
+      "date": "2026-12-16",
       "quality": "live"
     }
   },
   "changes": {
-    "generated_at": "2026-12-16T19:46:06",
-    "current_date": "2026-12-16",
-    "previous_date": null,
-    "top": [],
-    "count": 0
+    "generated_at": "2026-12-17T16:14:38",
+    "current_date": "2026-12-17",
+    "previous_date": "2026-12-16",
+    "top": [
+      {
+        "key": "nk225",
+        "label": "日经 225",
+        "prev": 58033.11,
+        "current": 0.0,
+        "delta": -58033.11,
+        "unit": "",
+        "flag": "",
+        "source": "AKShare/Sina",
+        "score": 1.0
+      },
+      {
+        "key": "wti_oil",
+        "label": "WTI 原油",
+        "prev": 84.21,
+        "current": 77.73,
+        "delta": -6.48,
+        "unit": "",
+        "flag": "",
+        "source": "FRED",
+        "score": 0.07695
+      },
+      {
+        "key": "move_idx",
+        "label": "MOVE 债市波动率",
+        "prev": 92.6,
+        "current": 86.56,
+        "delta": -6.04,
+        "unit": "",
+        "flag": "",
+        "source": "fininfostation",
+        "score": 0.065227
+      },
+      {
+        "key": "vix",
+        "label": "VIX 波动率",
+        "prev": 25.4,
+        "current": 23.77,
+        "delta": -1.63,
+        "unit": "",
+        "flag": "",
+        "source": "FRED",
+        "score": 0.064173
+      },
+      {
+        "key": "spx",
+        "label": "标普 500",
+        "prev": 6893.46,
+        "current": 6974.08,
+        "delta": 80.62,
+        "unit": "",
+        "flag": "",
+        "source": "FRED",
+        "score": 0.011695
+      },
+      {
+        "key": "us_2y_yield",
+        "label": "美债 2 年期收益率",
+        "prev": 4.72,
+        "current": 4.67,
+        "delta": -0.05,
+        "unit": "%",
+        "flag": "",
+        "source": "FRED",
+        "score": 0.010593
+      }
+    ],
+    "count": 10
   }
 }
