@@ -1,7 +1,7 @@
 {
   "meta": {
-    "updated_at": "2026-12-19T15:20:20.454112",
-    "data_date": "2026-12-19",
+    "updated_at": "2026-12-20T15:31:34.860051",
+    "data_date": "2026-12-20",
     "status": "success",
     "source_coverage": "20/22",
     "china_fields_ok": 10,
@@ -168,7 +168,7 @@
     },
     "move_idx": {
       "value": 87.04,
-      "date": "2026-12-19",
+      "date": "2026-12-20",
       "source": "fininfostation"
     },
     "us_10y_yield": {
@@ -247,9 +247,9 @@
       "ytd_source": null
     },
     "btc_usd": {
-      "value": 46252.2,
+      "value": 46962.04,
       "source": "FRED",
-      "date": "2026-12-18",
+      "date": "2026-12-19",
       "quality": "live"
     }
   },
@@ -309,7 +309,7 @@
     "usd_cnh": {
       "value": 6.7046,
       "source": "AKShare",
-      "date": "2026-12-19",
+      "date": "2026-12-20",
       "quality": "live"
     },
     "usd_jpy": {
@@ -319,73 +319,17 @@
       "quality": "live"
     },
     "btc_usd": {
-      "value": 46252.2,
+      "value": 46962.04,
       "source": "FRED",
-      "date": "2026-12-18",
+      "date": "2026-12-19",
       "quality": "live"
     }
   },
   "changes": {
-    "generated_at": "2026-12-19T15:20:20",
-    "current_date": "2026-12-19",
-    "previous_date": "2026-12-18",
-    "top": [
-      {
-        "key": "hy_spread_oas",
-        "label": "高收益债 OAS",
-        "prev": 389.0,
-        "current": 371.0,
-        "delta": -18.0,
-        "unit": "bp",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.046272
-      },
-      {
-        "key": "us_2y_yield",
-        "label": "美债 2 年期收益率",
-        "prev": 4.71,
-        "current": 4.81,
-        "delta": 0.1,
-        "unit": "%",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.021231
-      },
-      {
-        "key": "us_10y_yield",
-        "label": "美债 10 年期收益率",
-        "prev": 4.9,
-        "current": 4.99,
-        "delta": 0.09,
-        "unit": "%",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.018367
-      },
-      {
-        "key": "move_idx",
-        "label": "MOVE 债市波动率",
-        "prev": 87.84,
-        "current": 87.04,
-        "delta": -0.8,
-        "unit": "",
-        "flag": "",
-        "source": "fininfostation",
-        "score": 0.009107
-      },
-      {
-        "key": "usd_cnh",
-        "label": "美元 / 离岸人民币",
-        "prev": 6.7059,
-        "current": 6.7046,
-        "delta": -0.0013,
-        "unit": "",
-        "flag": "",
-        "source": "AKShare",
-        "score": 0.000194
-      }
-    ],
-    "count": 5
+    "generated_at": "2026-12-20T15:31:34",
+    "current_date": "2026-12-20",
+    "previous_date": "2026-12-19",
+    "top": [],
+    "count": 0
   }
 }
