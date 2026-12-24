@@ -243,6 +243,16 @@ html[data-color-mode="dark"] [data-mf-gh="v4"][data-site="forge"] {
     padding: 10px 2px;
     border-bottom: 1px solid var(--mf-gh-line);
   }
+  [data-mf-gh="v4"] .mf-gh-row2 > div {
+    width: 100%;
+    margin-left: 0 !important;
+    padding-top: 12px;
+  }
+  [data-mf-gh="v4"] .mf-gh-row2 > div > a {
+    width: 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
   [data-mf-gh="v4"] .mf-gh-cta { margin: 12px 0 0; justify-content: center; }
   [data-mf-gh="v4"] .mf-gh-burger { display: inline-flex; margin-left: auto; }
   [data-mf-gh="v4"].is-open .mf-gh-row2 { display: flex !important; }
