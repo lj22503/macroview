@@ -57,27 +57,52 @@ function fmtTime(ts) {
 /* ============ 顶栏 ============ */
 function TopBar({ dataDate, updatedAt, onRefresh, loading, theme, onToggleTheme }) {
   return (
-    <header className="dc-topbar">
-      <div className="dc-brand">
-        <span className="dc-brand-name">宏观视野</span>
-        <span className="dc-brand-div">/</span>
-        <span className="dc-brand-sub">MacroView</span>
-      </div>
-      <div className="dc-topbar-right">
-        <span className="dc-date">数据截至 {dataDate || '—'}</span>
-        <span className="dc-date dc-date-dim">更新 {fmtTime(updatedAt)}</span>
-        <button
-          className="dc-theme-toggle"
-          onClick={onToggleTheme}
-          aria-label={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
-          title={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
+    <header className="mf-gh" data-mf-gh="v4">
+      <div className="mf-gh-row1">
+        <a
+          className="mf-gh-home"
+          href="https://mangofolio.com/?utm_source=scope&utm_medium=brand"
+          aria-label="mangofolio 主站"
         >
-          <span className="dc-theme-icon" aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
-          <span>{theme === 'dark' ? '亮色' : '暗色'}</span>
+          <img src="/favicon.svg" width="24" height="24" alt="" />
+          <span>mangofolio</span>
+        </a>
+        <span className="mf-gh-hair" aria-hidden="true" />
+        <a className="mf-gh-name" href="/">
+          宏观仪表盘<em>· 看清世界</em>
+        </a>
+        <button
+          className="mf-gh-burger"
+          type="button"
+          aria-label="展开本站菜单"
+          onClick={(e) => e.currentTarget.closest('.mf-gh').classList.toggle('is-open')}
+        >
+          ☰
         </button>
-        <button className="dc-refresh" onClick={onRefresh} disabled={loading}>
-          {loading ? '刷新中' : '刷新'}
-        </button>
+      </div>
+      <div className="mf-gh-row2">
+        <nav className="mf-gh-nav" aria-label="本站导航">
+          <span>中国宏观</span>
+          <span>美联储</span>
+          <span>主要资产</span>
+          <span>情绪信号</span>
+        </nav>
+        <div className="mf-gh-utils dc-topbar-right">
+          <span className="dc-date">数据截至 {dataDate || '—'}</span>
+          <span className="dc-date dc-date-dim">更新 {fmtTime(updatedAt)}</span>
+          <button
+            className="dc-theme-toggle"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
+            title={theme === 'dark' ? '切换到亮色模式' : '切换到暗色模式'}
+          >
+            <span className="dc-theme-icon" aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
+            <span>{theme === 'dark' ? '亮色' : '暗色'}</span>
+          </button>
+          <button className="dc-refresh" onClick={onRefresh} disabled={loading}>
+            {loading ? '刷新中' : '刷新'}
+          </button>
+        </div>
       </div>
     </header>
   );
