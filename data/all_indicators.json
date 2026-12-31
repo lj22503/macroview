@@ -1,7 +1,7 @@
 {
   "meta": {
-    "updated_at": "2026-12-30T17:25:48.892770",
-    "data_date": "2026-12-30",
+    "updated_at": "2026-12-31T17:41:18.982210",
+    "data_date": "2026-12-31",
     "status": "success",
     "source_coverage": "20/22",
     "china_fields_ok": 10,
@@ -34,7 +34,7 @@
     "cn_us_spread_trend_source": "missing",
     "factor_details": {
       "cn_us_spread": {
-        "value": -348.11,
+        "value": -350.59,
         "signal": -2,
         "weight": 0.0,
         "contribution": -0.0,
@@ -52,7 +52,7 @@
         "narrative": "M1 增速低于 M2，负差未明显收窄"
       },
       "vix": {
-        "value": 15.55,
+        "value": 16.82,
         "signal": 1,
         "weight": 0.15,
         "contribution": 0.15,
@@ -70,7 +70,7 @@
         "narrative": "可得口径下北向净额接近零，方向不明"
       },
       "credit_spread": {
-        "value": 351.0,
+        "value": 356.0,
         "signal": 1,
         "weight": 0.25,
         "contribution": 0.25,
@@ -80,24 +80,24 @@
       }
     },
     "inputs": {
-      "cn_us_spread": -348.11,
+      "cn_us_spread": -350.59,
       "m1_m2_spread": -2.9,
-      "vix": 15.55,
+      "vix": 16.82,
       "north_money": -17.36,
-      "credit_spread": 351.0
+      "credit_spread": 356.0
     }
   },
   "china": {
     "cn_pmi_official": {
-      "value": 49.4,
+      "value": 49.5,
       "name": "官方制造业PMI",
-      "period": "2026年11月份",
+      "period": "2026年12月份",
       "source": "AKShare"
     },
     "cn_pmi_nonmfg": {
-      "value": 49.7,
+      "value": 50.0,
       "name": "非制造业PMI",
-      "period": "2026年11月份",
+      "period": "2026年12月份",
       "source": "AKShare"
     },
     "cn_pmi_caixin": {
@@ -135,9 +135,9 @@
       "source": "AKShare"
     },
     "cn_10y_yield": {
-      "value": 1.5589,
+      "value": 1.5641,
       "name": "10Y中债收益率",
-      "period": "2026-12-30",
+      "period": "2026-12-31",
       "source": "AKShare"
     },
     "north_money_3d": {
@@ -162,26 +162,26 @@
   },
   "fred": {
     "vix": {
-      "value": 15.55,
+      "value": 16.82,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live"
     },
     "move_idx": {
-      "value": 89.14,
-      "date": "2026-12-30",
+      "value": 88.64,
+      "date": "2026-12-31",
       "source": "fininfostation"
     },
     "us_10y_yield": {
-      "value": 5.04,
+      "value": 5.07,
       "source": "FRED",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "quality": "live"
     },
     "us_2y_yield": {
       "value": 4.85,
       "source": "FRED",
-      "date": "2026-12-28",
+      "date": "2026-12-29",
       "quality": "live"
     },
     "us_core_pce_yy": {
@@ -208,9 +208,9 @@
       "quality": "live"
     },
     "on_rrp_balance": {
-      "value": 0.725,
+      "value": 0.6,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live"
     },
     "fed_funds_rate": {
@@ -226,9 +226,9 @@
       "quality": "live"
     },
     "hy_spread_oas": {
-      "value": 351.0,
+      "value": 356.0,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live"
     },
     "ted_spread": {
@@ -238,9 +238,9 @@
       "quality": "live"
     },
     "spx": {
-      "value": 7393.4,
+      "value": 7331.44,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live",
       "ytd": null,
       "ytd_start": null,
@@ -248,17 +248,17 @@
       "ytd_source": null
     },
     "btc_usd": {
-      "value": 47982.14,
+      "value": 51487.33,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live"
     }
   },
   "assets": {
     "spx": {
-      "value": 7393.4,
+      "value": 7331.44,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live",
       "ytd": null,
       "ytd_start": null,
@@ -296,21 +296,21 @@
       "ytd_source": "AKShare/Sina"
     },
     "gold_spot": {
-      "value": 774.06,
+      "value": 762.74,
       "source": "AKShare",
-      "date": "2026-12-28",
+      "date": "2026-12-30",
       "quality": "live"
     },
     "wti_oil": {
-      "value": 86.64,
+      "value": 80.9,
       "source": "FRED",
-      "date": "2026-12-22",
+      "date": "2026-12-29",
       "quality": "live"
     },
     "usd_cnh": {
-      "value": 6.6625,
+      "value": 6.6662,
       "source": "AKShare",
-      "date": "2026-12-30",
+      "date": "2026-12-31",
       "quality": "live"
     },
     "usd_jpy": {
@@ -320,84 +320,84 @@
       "quality": "live"
     },
     "btc_usd": {
-      "value": 47982.14,
+      "value": 51487.33,
       "source": "FRED",
-      "date": "2026-12-29",
+      "date": "2026-12-30",
       "quality": "live"
     }
   },
   "changes": {
-    "generated_at": "2026-12-30T17:25:48",
-    "current_date": "2026-12-30",
-    "previous_date": "2026-12-29",
+    "generated_at": "2026-12-31T17:41:18",
+    "current_date": "2026-12-31",
+    "previous_date": "2026-12-30",
     "top": [
       {
         "key": "vix",
         "label": "VIX 波动率",
-        "prev": 15.43,
-        "current": 15.55,
-        "delta": 0.12,
+        "prev": 15.55,
+        "current": 16.82,
+        "delta": 1.27,
         "unit": "",
         "flag": "",
         "source": "FRED",
-        "score": 0.007777
+        "score": 0.081672
       },
       {
-        "key": "move_idx",
-        "label": "MOVE 债市波动率",
-        "prev": 88.69,
-        "current": 89.14,
-        "delta": 0.45,
+        "key": "wti_oil",
+        "label": "WTI 原油",
+        "prev": 86.64,
+        "current": 80.9,
+        "delta": -5.74,
         "unit": "",
         "flag": "",
-        "source": "fininfostation",
-        "score": 0.005074
-      },
-      {
-        "key": "nk225",
-        "label": "日经 225",
-        "prev": 60755.81,
-        "current": 61060.46,
-        "delta": 304.65,
-        "unit": "",
-        "flag": "",
-        "source": "AKShare/Sina",
-        "score": 0.005014
+        "source": "FRED",
+        "score": 0.066251
       },
       {
         "key": "gold_spot",
         "label": "黄金现货",
-        "prev": 777.01,
-        "current": 774.06,
-        "delta": -2.95,
+        "prev": 774.06,
+        "current": 762.74,
+        "delta": -11.32,
         "unit": "",
         "flag": "",
         "source": "AKShare",
-        "score": 0.003797
-      },
-      {
-        "key": "spx",
-        "label": "标普 500",
-        "prev": 7418.97,
-        "current": 7393.4,
-        "delta": -25.57,
-        "unit": "",
-        "flag": "",
-        "source": "FRED",
-        "score": 0.003447
+        "score": 0.014624
       },
       {
         "key": "hy_spread_oas",
         "label": "高收益债 OAS",
-        "prev": 352.0,
-        "current": 351.0,
-        "delta": -1.0,
+        "prev": 351.0,
+        "current": 356.0,
+        "delta": 5.0,
         "unit": "bp",
         "flag": "",
         "source": "FRED",
-        "score": 0.002841
+        "score": 0.014245
+      },
+      {
+        "key": "spx",
+        "label": "标普 500",
+        "prev": 7393.4,
+        "current": 7331.44,
+        "delta": -61.96,
+        "unit": "",
+        "flag": "",
+        "source": "FRED",
+        "score": 0.00838
+      },
+      {
+        "key": "cn_pmi_nonmfg",
+        "label": "非制造业 PMI",
+        "prev": 49.7,
+        "current": 50.0,
+        "delta": 0.3,
+        "unit": "",
+        "flag": "从收缩转扩张",
+        "source": "AKShare",
+        "score": 0.006036
       }
     ],
-    "count": 7
+    "count": 10
   }
 }
